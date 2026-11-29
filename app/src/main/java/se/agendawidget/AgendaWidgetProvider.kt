@@ -6,11 +6,41 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.CalendarContract
 import android.widget.RemoteViews
+
+/** The widget's rounded background, drawn at the widget's actual size. */
+object Background {
+    /** Change this to match another widget's background. */
+    const val COLOR = 0x0F1626
+
+    fun render(c: Context, opts: Bundle): Bitmap {
+        val dm = c.resources.displayMetrics
+        var wDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+        var hDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+        if (wDp <= 0) wDp = 300
+        if (hDp <= 0) hDp = 180
+        var scale = dm.density
+        // Keep the bitmap a sensible size on very large widgets
+        val longest = maxOf(wDp, hDp) * scale
+        if (longest > 1400f) scale *= 1400f / longest
+        val w = (wDp * scale).toInt().coerceAtLeast(1)
+        val h = (hDp * scale).toInt().coerceAtLeast(1)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val alpha = (Prefs.opacity(c) * 255 / 100).coerceIn(0, 255)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (alpha shl 24) or COLOR }
+        val r = 22 * scale
+        Canvas(bmp).drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), r, r, paint)
+        return bmp
+    }
+}
 
 class AgendaWidgetProvider : AppWidgetProvider() {
 
@@ -43,8 +73,10 @@ class AgendaWidgetProvider : AppWidgetProvider() {
             val v = RemoteViews(c.packageName, R.layout.widget_root)
 
             v.setTextViewText(R.id.title, Agenda.todayTitle())
-            v.setInt(R.id.bg, "setColorFilter", 0xFF181818.toInt())
-            v.setInt(R.id.bg, "setImageAlpha", Prefs.opacity(c) * 255 / 100)
+            // Background drawn as a bitmap with the opacity baked into its pixels
+            v.setInt(R.id.bg, "setColorFilter", 0)
+            v.setInt(R.id.bg, "setImageAlpha", 255)
+            v.setImageViewBitmap(R.id.bg, Background.render(c, mgr.getAppWidgetOptions(id)))
 
             // List of rows, one adapter per widget
             val svc = Intent(c, AgendaRemoteViewsService::class.java)

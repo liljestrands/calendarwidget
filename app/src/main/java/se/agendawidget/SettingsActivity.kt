@@ -31,8 +31,8 @@ class SettingsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = 0xFF121212.toInt()
-        window.navigationBarColor = 0xFF121212.toInt()
+        window.statusBarColor = 0xFF0F1626.toInt()
+        window.navigationBarColor = 0xFF0F1626.toInt()
         widgetId = intent?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
         if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
@@ -137,7 +137,7 @@ class SettingsActivity : Activity() {
         })
 
         setContentView(ScrollView(this).apply {
-            setBackgroundColor(0xFF121212.toInt())
+            setBackgroundColor(0xFF0F1626.toInt())
             addView(col)
         })
     }

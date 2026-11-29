@@ -11,8 +11,8 @@ android {
         applicationId = "se.agendawidget"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     // A fixed key kept in the repo, so every cloud build can be installed
