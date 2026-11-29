@@ -1,0 +1,36 @@
+package se.agendawidget
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/** Settings shared by all agenda widgets. */
+object Prefs {
+    private const val KEY_CALENDARS = "calendars"
+    private const val KEY_DAYS = "days_ahead"
+    private const val KEY_HIDE_DECLINED = "hide_declined"
+    private const val KEY_END_TIMES = "show_end_times"
+    private const val KEY_OPACITY = "bg_opacity"
+
+    private fun sp(c: Context): SharedPreferences =
+        c.getSharedPreferences("agenda", Context.MODE_PRIVATE)
+
+    /** Chosen calendar ids, or null when nothing has been chosen yet (= all visible calendars). */
+    fun selectedCalendars(c: Context): Set<Long>? =
+        sp(c).getStringSet(KEY_CALENDARS, null)?.mapNotNull { it.toLongOrNull() }?.toSet()
+
+    fun setSelectedCalendars(c: Context, ids: Set<Long>) =
+        sp(c).edit().putStringSet(KEY_CALENDARS, ids.map { it.toString() }.toSet()).apply()
+
+    fun daysAhead(c: Context): Int = sp(c).getInt(KEY_DAYS, 7)
+    fun setDaysAhead(c: Context, v: Int) = sp(c).edit().putInt(KEY_DAYS, v).apply()
+
+    fun hideDeclined(c: Context): Boolean = sp(c).getBoolean(KEY_HIDE_DECLINED, true)
+    fun setHideDeclined(c: Context, v: Boolean) = sp(c).edit().putBoolean(KEY_HIDE_DECLINED, v).apply()
+
+    fun showEndTimes(c: Context): Boolean = sp(c).getBoolean(KEY_END_TIMES, true)
+    fun setShowEndTimes(c: Context, v: Boolean) = sp(c).edit().putBoolean(KEY_END_TIMES, v).apply()
+
+    /** Background opacity in percent, 30–100. */
+    fun opacity(c: Context): Int = sp(c).getInt(KEY_OPACITY, 92)
+    fun setOpacity(c: Context, v: Int) = sp(c).edit().putInt(KEY_OPACITY, v).apply()
+}

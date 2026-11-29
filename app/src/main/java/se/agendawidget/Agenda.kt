@@ -1,0 +1,279 @@
+package se.agendawidget
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.provider.CalendarContract
+import android.text.format.DateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.ceil
+
+data class Ev(
+    val eventId: Long,
+    val title: String,
+    val begin: Long,
+    val end: Long,
+    val allDay: Boolean,
+    val color: Int,
+    val location: String?,
+)
+
+sealed class Row {
+    data class Header(val text: String, val dayStart: Long) : Row()
+
+    data class Chip(val ev: Ev, val text: String)
+    data class AllDay(val chips: List<Chip>) : Row()
+
+    data class Now(
+        val ev: Ev,
+        val compact: Boolean,
+        val location: String?,
+        val leftText: String,
+        val sinceText: String?,
+        val endsText: String,
+        val progress: Float,
+    ) : Row()
+
+    data class Event(
+        val ev: Ev,
+        val startText: String,
+        val endText: String?,
+        val continuation: Boolean,
+        val location: String?,
+        var countdown: String? = null,
+        var countdownBold: Boolean = false,
+    ) : Row()
+}
+
+data class AgendaResult(val rows: List<Row>, val nextRefresh: Long)
+
+object Agenda {
+    const val MIN = 60_000L
+    const val HOUR = 60 * MIN
+
+    /** Countdowns show minutes when an event starts within this time. */
+    private const val MINUTES_WINDOW = 3 * HOUR
+
+    private val dayShortFmt = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
+    private val dayLabelFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+
+    fun hasPermission(c: Context) =
+        c.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+
+    fun todayTitle(): String = "Today · " + LocalDate.now().format(dayLabelFmt)
+
+    private fun timeFmt(c: Context): DateTimeFormatter =
+        DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(c)) "HH:mm" else "h:mm a", Locale.ENGLISH)
+
+    private fun loadInstances(c: Context, from: Long, to: Long): List<Ev> {
+        val selected = Prefs.selectedCalendars(c)
+        val hideDeclined = Prefs.hideDeclined(c)
+        val projection = arrayOf(
+            CalendarContract.Instances.EVENT_ID,
+            CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.END,
+            CalendarContract.Instances.ALL_DAY,
+            CalendarContract.Instances.DISPLAY_COLOR,
+            CalendarContract.Instances.CALENDAR_ID,
+            CalendarContract.Instances.EVENT_LOCATION,
+            CalendarContract.Instances.SELF_ATTENDEE_STATUS,
+            CalendarContract.Instances.STATUS,
+            CalendarContract.Instances.VISIBLE,
+        )
+        val out = ArrayList<Ev>()
+        val cursor = try {
+            CalendarContract.Instances.query(c.contentResolver, projection, from, to)
+        } catch (e: SecurityException) {
+            null
+        } ?: return out
+        cursor.use { cur ->
+            while (cur.moveToNext()) {
+                val calId = cur.getLong(6)
+                val visible = cur.getInt(10) == 1
+                if (selected == null) {
+                    if (!visible) continue
+                } else if (calId !in selected) continue
+                if (cur.getInt(9) == CalendarContract.Events.STATUS_CANCELED) continue
+                if (hideDeclined &&
+                    cur.getInt(8) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED
+                ) continue
+                out += Ev(
+                    eventId = cur.getLong(0),
+                    title = cur.getString(1)?.takeIf { it.isNotBlank() } ?: "(No title)",
+                    begin = cur.getLong(2),
+                    end = cur.getLong(3),
+                    allDay = cur.getInt(4) == 1,
+                    color = cur.getInt(5) or 0xFF000000.toInt(),
+                    location = cur.getString(7)?.trim()?.takeIf { it.isNotEmpty() },
+                )
+            }
+        }
+        return out
+    }
+
+    fun build(c: Context, big: Boolean, now: Long = System.currentTimeMillis()): AgendaResult {
+        val zone = ZoneId.systemDefault()
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val days = Prefs.daysAhead(c)
+        val showEnd = Prefs.showEndTimes(c)
+        val tf = timeFmt(c)
+        fun startOf(d: LocalDate) = d.atStartOfDay(zone).toInstant().toEpochMilli()
+        fun localDate(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+        fun time(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).format(tf)
+        fun dayShort(d: LocalDate) = d.format(dayShortFmt)
+
+        val todayStart = startOf(today)
+        val nextMidnight = startOf(today.plusDays(1))
+        if (!hasPermission(c)) return AgendaResult(emptyList(), nextMidnight)
+
+        // Query a day extra on each side: all-day events are stored in UTC.
+        val all = loadInstances(c, todayStart - 24 * HOUR, startOf(today.plusDays(days.toLong())) + 24 * HOUR)
+        val allDay = all.filter { it.allDay }
+        val timed = all.filter { !it.allDay }
+
+        val rows = ArrayList<Row>()
+        val nowEvents = ArrayList<Ev>()
+
+        for (i in 0 until days) {
+            val date = today.plusDays(i.toLong())
+            val ds = startOf(date)
+            val de = startOf(date.plusDays(1))
+
+            // All-day chips
+            val chips = allDay.mapNotNull { e ->
+                val s = Instant.ofEpochMilli(e.begin).atZone(ZoneOffset.UTC).toLocalDate()
+                var en = Instant.ofEpochMilli(e.end).atZone(ZoneOffset.UTC).toLocalDate()
+                if (!en.isAfter(s)) en = s.plusDays(1)
+                if (date.isBefore(s) || !date.isBefore(en)) return@mapNotNull null
+                val span = (en.toEpochDay() - s.toEpochDay()).toInt()
+                val text = if (span > 1) {
+                    "${e.title}, day ${date.toEpochDay() - s.toEpochDay() + 1} of $span"
+                } else e.title
+                Row.Chip(e, text)
+            }.sortedBy { it.text.lowercase() }
+
+            val overlapping = timed.filter { e ->
+                if (e.begin == e.end) e.begin in ds until de else e.begin < de && e.end > ds
+            }.filter { e ->
+                i > 0 || (if (e.begin == e.end) e.begin >= now else e.end > now)
+            }
+            val nowList = if (i == 0) overlapping.filter { it.begin <= now && now < it.end } else emptyList()
+            val rest = overlapping - nowList.toSet()
+            val cont = rest.filter { it.begin < ds }.sortedBy { it.end }
+            val regular = rest.filter { it.begin >= ds }.sortedWith(compareBy({ it.begin }, { it.end }))
+
+            if (chips.isEmpty() && nowList.isEmpty() && cont.isEmpty() && regular.isEmpty()) continue
+
+            if (i > 0) rows += Row.Header(dayHeader(today, date), ds)
+
+            // Pair short chips two per row
+            var k = 0
+            while (k < chips.size) {
+                val a = chips[k]
+                val b = chips.getOrNull(k + 1)
+                if (b != null && a.text.length <= 16 && b.text.length <= 16) {
+                    rows += Row.AllDay(listOf(a, b)); k += 2
+                } else {
+                    rows += Row.AllDay(listOf(a)); k += 1
+                }
+            }
+
+            val compact = nowList.size >= 2
+            for (e in nowList) {
+                nowEvents += e
+                val endDate = localDate(e.end - 1)
+                rows += Row.Now(
+                    ev = e,
+                    compact = compact,
+                    location = if (!compact) e.location else null,
+                    leftText = leftText(e.end - now),
+                    sinceText = if (e.begin < todayStart) {
+                        "since ${dayShort(localDate(e.begin))} ${time(e.begin)}"
+                    } else null,
+                    endsText = if (endDate == today) "ends ${time(e.end)}"
+                    else "ends ${dayShort(endDate)} ${time(e.end)}",
+                    progress = ((now - e.begin).toFloat() / (e.end - e.begin)).coerceIn(0f, 1f),
+                )
+            }
+
+            fun endText(e: Ev, always: Boolean): String? {
+                if (e.begin == e.end || (!showEnd && !always)) return null
+                val endDate = localDate(e.end - 1)
+                return if (endDate.isAfter(date)) "→ ${dayShort(endDate)}" else time(e.end)
+            }
+            for (e in cont) {
+                rows += Row.Event(e, "← ${dayShort(localDate(e.begin))}", endText(e, true), true,
+                    if (big) e.location else null)
+            }
+            for (e in regular) {
+                rows += Row.Event(e, time(e.begin), endText(e, false), false,
+                    if (big) e.location else null)
+            }
+        }
+
+        // Countdown on the next event that hasn't started yet
+        val next = rows.asSequence().filterIsInstance<Row.Event>()
+            .filter { !it.continuation && it.ev.begin > now }
+            .minByOrNull { it.ev.begin }
+        if (next != null && next.ev.begin - now < 24 * HOUR) {
+            next.countdown = inText(next.ev.begin - now)
+            next.countdownBold = next.ev.begin - now < HOUR
+        }
+
+        // When to redraw next: every minute while something is running or starts soon
+        val nextBegin = next?.ev?.begin
+        val needMinute = nowEvents.isNotEmpty() || (nextBegin != null && nextBegin - now < MINUTES_WINDOW)
+        val nextRefresh = if (needMinute) {
+            (now / MIN + 1) * MIN + 500
+        } else {
+            var t = minOf(nextMidnight, now + 15 * MIN)
+            if (nextBegin != null) t = minOf(t, nextBegin - MINUTES_WINDOW)
+            maxOf(t, now + MIN)
+        }
+        return AgendaResult(rows, nextRefresh)
+    }
+
+    private fun dayHeader(today: LocalDate, date: LocalDate): String {
+        val diff = date.toEpochDay() - today.toEpochDay()
+        val label = date.format(dayLabelFmt)
+        return when {
+            diff == 1L -> "Tomorrow · $label"
+            diff in 7..13 -> "$label · next week"
+            diff >= 14 -> "$label · in 2 weeks"
+            else -> label
+        }
+    }
+
+    private fun minutesCeil(ms: Long) = ceil(ms / MIN.toDouble()).toLong().coerceAtLeast(1)
+
+    private fun hm(m: Long): String {
+        val h = m / 60
+        val r = m % 60
+        return if (r == 0L) "$h h" else "$h h $r min"
+    }
+
+    fun inText(ms: Long): String {
+        val m = minutesCeil(ms)
+        return when {
+            m < 60 -> "in $m min"
+            m < 180 -> "in ${hm(m)}"
+            else -> "in ${(m + 30) / 60} h"
+        }
+    }
+
+    fun leftText(ms: Long): String {
+        val m = minutesCeil(ms)
+        return when {
+            m < 60 -> "$m min left"
+            m < 180 -> "${hm(m)} left"
+            m < 48 * 60 -> "${(m + 30) / 60} h left"
+            else -> "${(m + 720) / 1440} days left"
+        }
+    }
+}
