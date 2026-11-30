@@ -14,6 +14,7 @@ import android.net.Uri
 import android.provider.CalendarContract
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.view.View
 import android.widget.RemoteViews
@@ -39,6 +40,7 @@ private class Factory(private val ctx: Context, private val widgetId: Int) :
         val opts = AppWidgetManager.getInstance(ctx).getAppWidgetOptions(widgetId)
         val maxH = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
         rows = Agenda.build(ctx, big = maxH >= 220).rows
+        AgendaWidgetProvider.fixHeaderIfStale(ctx)
     }
 
     override fun getCount() = rows.size
@@ -95,7 +97,14 @@ private class Factory(private val ctx: Context, private val widgetId: Int) :
         setTextColor(R.id.pill, Colors.mix(c, Color.BLACK, 0.7f))
         setTextViewText(R.id.now_title, r.ev.title)
         setTextViewTextSize(R.id.now_title, android.util.TypedValue.COMPLEX_UNIT_SP, if (r.compact) 13f else 15f)
-        setTextViewText(R.id.now_left, r.leftText)
+        // "20 min left" in the event's color, then "· since Mon 23:00" in grey
+        val since = if (r.sinceText != null && !r.compact) "  ·  ${r.sinceText}" else ""
+        val info = SpannableString(r.leftText + since)
+        info.setSpan(ForegroundColorSpan(soft), 0, r.leftText.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if (since.isNotEmpty()) {
+            info.setSpan(ForegroundColorSpan(muted), r.leftText.length, info.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        setTextViewText(R.id.now_left, info)
         setTextColor(R.id.now_left, soft)
 
         if (r.location != null) {
@@ -103,12 +112,6 @@ private class Factory(private val ctx: Context, private val widgetId: Int) :
             setTextViewText(R.id.now_location, r.location)
             setTextColor(R.id.now_location, muted)
         } else setViewVisibility(R.id.now_location, View.GONE)
-
-        if (r.sinceText != null && !r.compact) {
-            setViewVisibility(R.id.now_since, View.VISIBLE)
-            setTextViewText(R.id.now_since, r.sinceText)
-            setTextColor(R.id.now_since, muted)
-        } else setViewVisibility(R.id.now_since, View.GONE)
 
         if (r.compact) {
             setViewVisibility(R.id.now_ends, View.GONE)

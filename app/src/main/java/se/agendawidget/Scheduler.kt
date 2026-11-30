@@ -34,6 +34,21 @@ object Scheduler {
         am.setWindow(AlarmManager.RTC, next, 10_000L, tickIntent(c))
     }
 
+    private fun midnightIntent(c: Context) = PendingIntent.getBroadcast(
+        c, 2,
+        Intent(c, AgendaWidgetProvider::class.java).setAction(AgendaWidgetProvider.ACTION_TICK),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    /** One wake-up a day, just after midnight, so the date never lags behind. */
+    fun scheduleMidnight(c: Context) {
+        val zone = java.time.ZoneId.systemDefault()
+        val next = java.time.LocalDate.now(zone).plusDays(1).atStartOfDay(zone)
+            .toInstant().toEpochMilli() + 2_000
+        val am = c.getSystemService(AlarmManager::class.java) ?: return
+        am.setWindow(AlarmManager.RTC_WAKEUP, next, 60_000L, midnightIntent(c))
+    }
+
     fun scheduleJob(c: Context) {
         val js = c.getSystemService(JobScheduler::class.java) ?: return
         if (js.getPendingJob(JOB_ID) != null) return
@@ -52,6 +67,7 @@ object Scheduler {
 
     fun cancel(c: Context) {
         c.getSystemService(AlarmManager::class.java)?.cancel(tickIntent(c))
+        c.getSystemService(AlarmManager::class.java)?.cancel(midnightIntent(c))
         c.getSystemService(JobScheduler::class.java)?.cancel(JOB_ID)
     }
 }

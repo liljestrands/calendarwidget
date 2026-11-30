@@ -111,15 +111,16 @@ class SettingsActivity : Activity() {
         col.addView(section("Background"))
         val opLabel = label("", 15f)
         fun showOp(v: Int) { opLabel.text = "Opacity $v%" }
-        showOp(Prefs.opacity(this))
+        showOp(30 + ((Prefs.opacity(this) - 30 + 2) / 5).coerceIn(0, 14) * 5)
         col.addView(opLabel)
         col.addView(SeekBar(this).apply {
-            max = 70
-            progress = Prefs.opacity(this@SettingsActivity) - 30
+            // 5% steps from 30% to 100%
+            max = 14
+            progress = ((Prefs.opacity(this@SettingsActivity) - 30 + 2) / 5).coerceIn(0, 14)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar, p: Int, fromUser: Boolean) {
-                    showOp(p + 30)
-                    if (fromUser) Prefs.setOpacity(this@SettingsActivity, p + 30)
+                    showOp(30 + p * 5)
+                    if (fromUser) Prefs.setOpacity(this@SettingsActivity, 30 + p * 5)
                 }
                 override fun onStartTrackingTouch(sb: SeekBar) {}
                 override fun onStopTrackingTouch(sb: SeekBar) = AgendaWidgetProvider.refreshAll(this@SettingsActivity)

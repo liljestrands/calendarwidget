@@ -8,9 +8,15 @@ import android.widget.Toast
 
 /** Invisible hop from a widget tap to the calendar app (event, or a day). */
 class OpenActivity : Activity() {
+    companion object {
+        const val ACTION_TODAY = "se.agendawidget.OPEN_TODAY"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val data = intent?.data
+        val data = if (intent?.action == ACTION_TODAY) {
+            android.net.Uri.parse("content://com.android.calendar/time/${System.currentTimeMillis()}")
+        } else intent?.data
         if (data != null) {
             val target = Intent(Intent.ACTION_VIEW, data).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             intent.extras?.let { target.putExtras(it) }

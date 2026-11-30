@@ -6,39 +6,18 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.CalendarContract
 import android.widget.RemoteViews
 
-/** The widget's rounded background, drawn at the widget's actual size. */
+/** Ready-made rounded backgrounds in #0F1626, one per 5% opacity step (res/drawable/bg_op_*.xml). */
 object Background {
-    /** Change this to match another widget's background. */
-    const val COLOR = 0x0F1626
-
-    fun render(c: Context, opts: Bundle): Bitmap {
-        val dm = c.resources.displayMetrics
-        var wDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-        var hDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
-        if (wDp <= 0) wDp = 300
-        if (hDp <= 0) hDp = 180
-        var scale = dm.density
-        // Keep the bitmap a sensible size on very large widgets
-        val longest = maxOf(wDp, hDp) * scale
-        if (longest > 1400f) scale *= 1400f / longest
-        val w = (wDp * scale).toInt().coerceAtLeast(1)
-        val h = (hDp * scale).toInt().coerceAtLeast(1)
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val alpha = (Prefs.opacity(c) * 255 / 100).coerceIn(0, 255)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (alpha shl 24) or COLOR }
-        val r = 22 * scale
-        Canvas(bmp).drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), r, r, paint)
-        return bmp
+    fun resId(c: Context): Int {
+        val v = ((Prefs.opacity(c) + 2) / 5 * 5).coerceIn(30, 100)
+        return c.resources.getIdentifier("bg_op_$v", "drawable", c.packageName)
+            .takeIf { it != 0 } ?: R.drawable.bg_op_100
     }
 }
 
@@ -63,7 +42,21 @@ class AgendaWidgetProvider : AppWidgetProvider() {
             @Suppress("DEPRECATION")
             mgr.notifyAppWidgetViewDataChanged(ids, R.id.list)
             Scheduler.scheduleTick(c)
+            Scheduler.scheduleMidnight(c)
             if (rescheduleJob) Scheduler.scheduleJob(c)
+        }
+
+        /** Redraws only the header, if the day has changed since it was drawn. */
+        fun fixHeaderIfStale(c: Context) {
+            val today = java.time.LocalDate.now().toString()
+            if (Prefs.titleDate(c) == today) return
+            Prefs.setTitleDate(c, today)
+            val mgr = AppWidgetManager.getInstance(c)
+            for (id in widgetIds(c)) {
+                val v = RemoteViews(c.packageName, R.layout.widget_root)
+                v.setTextViewText(R.id.title, Agenda.todayTitle())
+                mgr.partiallyUpdateAppWidget(id, v)
+            }
         }
 
         private fun immutable() = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -73,10 +66,11 @@ class AgendaWidgetProvider : AppWidgetProvider() {
             val v = RemoteViews(c.packageName, R.layout.widget_root)
 
             v.setTextViewText(R.id.title, Agenda.todayTitle())
-            // Background drawn as a bitmap with the opacity baked into its pixels
+            Prefs.setTitleDate(c, java.time.LocalDate.now().toString())
+            // Small ready-made background with the opacity built in (no big bitmaps in updates)
             v.setInt(R.id.bg, "setColorFilter", 0)
             v.setInt(R.id.bg, "setImageAlpha", 255)
-            v.setImageViewBitmap(R.id.bg, Background.render(c, mgr.getAppWidgetOptions(id)))
+            v.setImageViewResource(R.id.bg, Background.resId(c))
 
             // List of rows, one adapter per widget
             val svc = Intent(c, AgendaRemoteViewsService::class.java)
@@ -107,8 +101,7 @@ class AgendaWidgetProvider : AppWidgetProvider() {
             )
 
             // Title opens today in the calendar
-            val todayIntent = Intent(c, OpenActivity::class.java)
-                .setData(Uri.parse("content://com.android.calendar/time/${System.currentTimeMillis()}"))
+            val todayIntent = Intent(c, OpenActivity::class.java).setAction(OpenActivity.ACTION_TODAY)
             v.setOnClickPendingIntent(R.id.title, PendingIntent.getActivity(c, 30_000 + id, todayIntent, immutable()))
 
             val insert = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
