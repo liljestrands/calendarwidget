@@ -65,6 +65,13 @@ object Scheduler {
         js.schedule(job)
     }
 
+    /** Clock alarm, midnight wake-up and calendar-change listener. */
+    fun scheduleAll(c: Context) {
+        scheduleTick(c)
+        scheduleMidnight(c)
+        scheduleJob(c)
+    }
+
     fun cancel(c: Context) {
         c.getSystemService(AlarmManager::class.java)?.cancel(tickIntent(c))
         c.getSystemService(AlarmManager::class.java)?.cancel(midnightIntent(c))

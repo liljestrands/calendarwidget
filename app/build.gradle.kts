@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
@@ -11,9 +12,10 @@ android {
         applicationId = "se.agendawidget"
         minSdk = 26
         targetSdk = 35
-        // Versionen räknas upp automatiskt av GitHub-bygget (fortsätter från 6 / 1.5).
+        // The version counts up by itself with every GitHub build (run number).
+        // 2.0 = the Jetpack Glance version.
         versionCode = 6 + (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInt()
-        versionName = "1.5." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        versionName = "2.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
 
     // A fixed key kept in the repo, so every cloud build can be installed
@@ -44,4 +46,15 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    // Jetpack Glance (Compose-style widgets)
+    buildFeatures {
+        compose = true
+    }
+}
+
+dependencies {
+    implementation("androidx.glance:glance-appwidget:1.1.1")
+    implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation("androidx.core:core-ktx:1.15.0")
 }

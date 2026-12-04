@@ -10,10 +10,23 @@ import android.widget.Toast
 class OpenActivity : Activity() {
     companion object {
         const val ACTION_TODAY = "se.agendawidget.OPEN_TODAY"
+        const val ACTION_NEW_EVENT = "se.agendawidget.NEW_EVENT"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.action == ACTION_NEW_EVENT) {
+            try {
+                startActivity(
+                    Intent(Intent.ACTION_INSERT, android.provider.CalendarContract.Events.CONTENT_URI)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (e: ActivityNotFoundException) {
+                Toast.makeText(this, "No calendar app found", Toast.LENGTH_SHORT).show()
+            }
+            finish()
+            return
+        }
         val data = if (intent?.action == ACTION_TODAY) {
             android.net.Uri.parse("content://com.android.calendar/time/${System.currentTimeMillis()}")
         } else intent?.data

@@ -25,8 +25,8 @@ jobs:
       - name: Name the APK
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk "out/AgendaWidget-1.5.${GITHUB_RUN_NUMBER}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "out/AgendaWidget-2.0.${GITHUB_RUN_NUMBER}.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: AgendaWidget-1.5.${{ github.run_number }}
+          name: AgendaWidget-2.0.${{ github.run_number }}
           path: out/*.apk

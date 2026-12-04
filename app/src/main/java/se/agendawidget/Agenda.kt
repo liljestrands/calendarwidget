@@ -23,11 +23,11 @@ data class Ev(
     val location: String?,
 )
 
-sealed class Row {
-    data class Header(val text: String, val dayStart: Long) : Row()
+sealed class AgendaRow {
+    data class Header(val text: String, val dayStart: Long) : AgendaRow()
 
     data class Chip(val ev: Ev, val text: String)
-    data class AllDay(val chips: List<Chip>) : Row()
+    data class AllDay(val chips: List<Chip>) : AgendaRow()
 
     data class Now(
         val ev: Ev,
@@ -37,7 +37,7 @@ sealed class Row {
         val sinceText: String?,
         val endsText: String,
         val progress: Float,
-    ) : Row()
+    ) : AgendaRow()
 
     data class Event(
         val ev: Ev,
@@ -47,10 +47,10 @@ sealed class Row {
         val location: String?,
         var countdown: String? = null,
         var countdownBold: Boolean = false,
-    ) : Row()
+    ) : AgendaRow()
 }
 
-data class AgendaResult(val rows: List<Row>, val nextRefresh: Long)
+data class AgendaResult(val rows: List<AgendaRow>, val nextRefresh: Long)
 
 object Agenda {
     const val MIN = 60_000L
@@ -141,7 +141,7 @@ object Agenda {
         val allDay = all.filter { it.allDay }
         val timed = all.filter { !it.allDay }
 
-        val rows = ArrayList<Row>()
+        val rows = ArrayList<AgendaRow>()
         val nowEvents = ArrayList<Ev>()
 
         for (i in 0 until days) {
@@ -159,7 +159,7 @@ object Agenda {
                 val text = if (span > 1) {
                     "${e.title}, day ${date.toEpochDay() - s.toEpochDay() + 1} of $span"
                 } else e.title
-                Row.Chip(e, text)
+                AgendaRow.Chip(e, text)
             }.sortedBy { it.text.lowercase() }
 
             val overlapping = timed.filter { e ->
@@ -174,7 +174,7 @@ object Agenda {
 
             if (chips.isEmpty() && nowList.isEmpty() && cont.isEmpty() && regular.isEmpty()) continue
 
-            if (i > 0) rows += Row.Header(dayHeader(today, date), ds)
+            if (i > 0) rows += AgendaRow.Header(dayHeader(today, date), ds)
 
             // Pair short chips two per row
             var k = 0
@@ -182,9 +182,9 @@ object Agenda {
                 val a = chips[k]
                 val b = chips.getOrNull(k + 1)
                 if (b != null && a.text.length <= 16 && b.text.length <= 16) {
-                    rows += Row.AllDay(listOf(a, b)); k += 2
+                    rows += AgendaRow.AllDay(listOf(a, b)); k += 2
                 } else {
-                    rows += Row.AllDay(listOf(a)); k += 1
+                    rows += AgendaRow.AllDay(listOf(a)); k += 1
                 }
             }
 
@@ -192,7 +192,7 @@ object Agenda {
             for (e in nowList) {
                 nowEvents += e
                 val endDate = localDate(e.end - 1)
-                rows += Row.Now(
+                rows += AgendaRow.Now(
                     ev = e,
                     compact = compact,
                     location = if (!compact) e.location else null,
@@ -212,17 +212,17 @@ object Agenda {
                 return if (endDate.isAfter(date)) "→ ${dayShort(endDate)}" else time(e.end)
             }
             for (e in cont) {
-                rows += Row.Event(e, "← ${dayShort(localDate(e.begin))}", endText(e, true), true,
+                rows += AgendaRow.Event(e, "← ${dayShort(localDate(e.begin))}", endText(e, true), true,
                     if (big) e.location else null)
             }
             for (e in regular) {
-                rows += Row.Event(e, time(e.begin), endText(e, false), false,
+                rows += AgendaRow.Event(e, time(e.begin), endText(e, false), false,
                     if (big) e.location else null)
             }
         }
 
         // Countdown on the next event that hasn't started yet
-        val next = rows.asSequence().filterIsInstance<Row.Event>()
+        val next = rows.asSequence().filterIsInstance<AgendaRow.Event>()
             .filter { !it.continuation && it.ev.begin > now }
             .minByOrNull { it.ev.begin }
         if (next != null && next.ev.begin - now < 24 * HOUR) {

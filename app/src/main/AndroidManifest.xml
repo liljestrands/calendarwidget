@@ -63,11 +63,6 @@
         </receiver>
 
         <service
-            android:name=".AgendaRemoteViewsService"
-            android:exported="false"
-            android:permission="android.permission.BIND_REMOTEVIEWS" />
-
-        <service
             android:name=".CalendarChangeJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
