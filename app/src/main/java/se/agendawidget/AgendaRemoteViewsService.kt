@@ -194,4 +194,23 @@ object Colors {
     }
 
     fun withAlpha(c: Int, alpha: Int) = (c and 0x00FFFFFF) or (alpha shl 24)
+
+    /** Perceived brightness, 0 (black) to 1 (white). */
+    fun lum(c: Int) = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0
+
+    /** Darken step by step until the color is no brighter than [max]. */
+    fun darkenTo(c: Int, max: Double): Int {
+        var x = c
+        var i = 0
+        while (lum(x) > max && i++ < 20) x = mix(x, Color.BLACK, 0.12f)
+        return x
+    }
+
+    /** Lighten step by step until the color is at least as bright as [min]. */
+    fun lightenTo(c: Int, min: Double): Int {
+        var x = c
+        var i = 0
+        while (lum(x) < min && i++ < 20) x = mix(x, Color.WHITE, 0.12f)
+        return x
+    }
 }

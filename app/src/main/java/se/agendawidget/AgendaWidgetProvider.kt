@@ -37,25 +37,32 @@ class AgendaWidgetProvider : AppWidgetProvider() {
             if (rescheduleJob) Scheduler.scheduleJob(c)
         }
 
-        /** Redraws only the header, if the day has changed since it was drawn. */
+        /** Redraws the frame if the day has changed since the header was drawn. */
         fun fixHeaderIfStale(c: Context) {
             val today = java.time.LocalDate.now().toString()
             if (Prefs.titleDate(c) == today) return
-            Prefs.setTitleDate(c, today)
             val mgr = AppWidgetManager.getInstance(c)
-            for (id in widgetIds(c)) {
-                val v = RemoteViews(c.packageName, R.layout.widget_root)
-                v.setTextViewText(R.id.title, Agenda.todayTitle())
-                v.setTextViewText(R.id.subtitle, Agenda.todaySubtitle())
-                mgr.partiallyUpdateAppWidget(id, v)
-            }
+            for (id in widgetIds(c)) updateWidget(c, mgr, id)
         }
 
         private fun immutable() = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
         @Suppress("DEPRECATION")
         fun updateWidget(c: Context, mgr: AppWidgetManager, id: Int) {
-            val v = RemoteViews(c.packageName, R.layout.widget_root)
+            // Some home screens stop applying updates to the widget frame (background, heading)
+            // after a while. When the look changes (theme, opacity, date), switch to the other of
+            // two identical layouts: that makes the home screen rebuild the frame from scratch.
+            val look = listOf(
+                Prefs.theme(c), Theme.hostDecides(c), Theme.current(c).dark,
+                Prefs.opacity(c), java.time.LocalDate.now()
+            ).joinToString("|")
+            var variant = Prefs.layoutVariant(c, id)
+            if (Prefs.lookKey(c, id) != look) {
+                if (Prefs.lookKey(c, id) != null) variant = 1 - variant
+                Prefs.setLook(c, id, look, variant)
+            }
+            val layout = if (variant == 0) R.layout.widget_root else R.layout.widget_root_b
+            val v = RemoteViews(c.packageName, layout)
 
             v.setTextViewText(R.id.title, Agenda.todayTitle())
             v.setTextViewText(R.id.subtitle, Agenda.todaySubtitle())

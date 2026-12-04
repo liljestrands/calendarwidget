@@ -43,4 +43,10 @@ object Prefs {
     /** "auto" (follow the phone), "dark" or "light". */
     fun theme(c: Context): String = sp(c).getString(KEY_THEME, "auto") ?: "auto"
     fun setTheme(c: Context, v: String) = sp(c).edit().putString(KEY_THEME, v).apply()
+
+    /** What the widget frame last looked like, and which of the two identical layouts it used. */
+    fun lookKey(c: Context, id: Int): String? = sp(c).getString("look_$id", null)
+    fun layoutVariant(c: Context, id: Int): Int = sp(c).getInt("variant_$id", 0)
+    fun setLook(c: Context, id: Int, key: String, variant: Int) =
+        sp(c).edit().putString("look_$id", key).putInt("variant_$id", variant).apply()
 }
