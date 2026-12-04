@@ -65,7 +65,11 @@ object Agenda {
     fun hasPermission(c: Context) =
         c.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
-    fun todayTitle(): String = "Today · " + LocalDate.now().format(dayLabelFmt)
+    /** Header line 1: the weekday in full, e.g. "Thursday". */
+    fun todayTitle(): String = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH))
+
+    /** Header line 2, e.g. "Today · 3 Dec". */
+    fun todaySubtitle(): String = "Today · " + LocalDate.now().format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))
 
     private fun timeFmt(c: Context): DateTimeFormatter =
         DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(c)) "HH:mm" else "h:mm a", Locale.ENGLISH)

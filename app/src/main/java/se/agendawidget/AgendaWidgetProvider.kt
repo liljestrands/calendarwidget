@@ -55,6 +55,7 @@ class AgendaWidgetProvider : AppWidgetProvider() {
             for (id in widgetIds(c)) {
                 val v = RemoteViews(c.packageName, R.layout.widget_root)
                 v.setTextViewText(R.id.title, Agenda.todayTitle())
+                v.setTextViewText(R.id.subtitle, Agenda.todaySubtitle())
                 mgr.partiallyUpdateAppWidget(id, v)
             }
         }
@@ -66,6 +67,7 @@ class AgendaWidgetProvider : AppWidgetProvider() {
             val v = RemoteViews(c.packageName, R.layout.widget_root)
 
             v.setTextViewText(R.id.title, Agenda.todayTitle())
+            v.setTextViewText(R.id.subtitle, Agenda.todaySubtitle())
             Prefs.setTitleDate(c, java.time.LocalDate.now().toString())
             // Small ready-made background with the opacity built in (no big bitmaps in updates)
             v.setInt(R.id.bg, "setColorFilter", 0)
@@ -102,7 +104,7 @@ class AgendaWidgetProvider : AppWidgetProvider() {
 
             // Title opens today in the calendar
             val todayIntent = Intent(c, OpenActivity::class.java).setAction(OpenActivity.ACTION_TODAY)
-            v.setOnClickPendingIntent(R.id.title, PendingIntent.getActivity(c, 30_000 + id, todayIntent, immutable()))
+            v.setOnClickPendingIntent(R.id.title_box, PendingIntent.getActivity(c, 30_000 + id, todayIntent, immutable()))
 
             val insert = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
