@@ -246,10 +246,12 @@ object Agenda {
     private fun dayHeader(today: LocalDate, date: LocalDate): String {
         val diff = date.toEpochDay() - today.toEpochDay()
         val label = date.format(dayLabelFmt)
+        // Weeks start on Monday: "next week" is from the coming Monday to the Sunday after it.
+        val nextMonday = today.with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.MONDAY))
         return when {
             diff == 1L -> "Tomorrow · $label"
-            diff in 7..13 -> "$label · next week"
-            diff >= 14 -> "$label · in 2 weeks"
+            !date.isBefore(nextMonday.plusWeeks(1)) -> "$label · in 2 weeks"
+            !date.isBefore(nextMonday) -> "$label · next week"
             else -> label
         }
     }
