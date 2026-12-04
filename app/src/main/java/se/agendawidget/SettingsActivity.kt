@@ -16,6 +16,8 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
@@ -106,6 +108,29 @@ class SettingsActivity : Activity() {
         col.addView(section("Show"))
         col.addView(toggle("Hide events I've declined", Prefs.hideDeclined(this)) { Prefs.setHideDeclined(this, it) })
         col.addView(toggle("Show end times", Prefs.showEndTimes(this)) { Prefs.setShowEndTimes(this, it) })
+
+        // Theme
+        col.addView(section("Theme"))
+        val options = listOf(Theme.AUTO to "Auto (follow the phone)", Theme.DARK to "Dark", Theme.LIGHT to "Light")
+        col.addView(RadioGroup(this).apply {
+            orientation = RadioGroup.VERTICAL
+            val current = Prefs.theme(this@SettingsActivity)
+            options.forEachIndexed { i, (key, name) ->
+                addView(RadioButton(this@SettingsActivity).apply {
+                    id = 1000 + i
+                    text = name
+                    textSize = 15f
+                    setTextColor(this@SettingsActivity.textColor)
+                    isChecked = key == current
+                    setPadding(dp(4), dp(6), 0, dp(6))
+                })
+            }
+            setOnCheckedChangeListener { _, checkedId ->
+                val key = options.getOrNull(checkedId - 1000)?.first ?: return@setOnCheckedChangeListener
+                Prefs.setTheme(this@SettingsActivity, key)
+                AgendaWidgetProvider.refreshAll(this@SettingsActivity)
+            }
+        })
 
         // Background opacity
         col.addView(section("Background"))

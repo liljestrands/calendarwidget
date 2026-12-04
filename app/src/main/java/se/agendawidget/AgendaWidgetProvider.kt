@@ -12,15 +12,6 @@ import android.os.Bundle
 import android.provider.CalendarContract
 import android.widget.RemoteViews
 
-/** Ready-made rounded backgrounds in #0F1626, one per 5% opacity step (res/drawable/bg_op_*.xml). */
-object Background {
-    fun resId(c: Context): Int {
-        val v = ((Prefs.opacity(c) + 2) / 5 * 5).coerceIn(30, 100)
-        return c.resources.getIdentifier("bg_op_$v", "drawable", c.packageName)
-            .takeIf { it != 0 } ?: R.drawable.bg_op_100
-    }
-}
-
 class AgendaWidgetProvider : AppWidgetProvider() {
 
     companion object {
@@ -72,7 +63,10 @@ class AgendaWidgetProvider : AppWidgetProvider() {
             // Small ready-made background with the opacity built in (no big bitmaps in updates)
             v.setInt(R.id.bg, "setColorFilter", 0)
             v.setInt(R.id.bg, "setImageAlpha", 255)
-            v.setImageViewResource(R.id.bg, Background.resId(c))
+            v.setImageViewResource(R.id.bg, Theme.backgroundRes(c))
+            Theme.text(v, c, R.id.title) { it.primary }
+            Theme.text(v, c, R.id.subtitle) { it.secondary }
+            Theme.text(v, c, R.id.empty) { it.secondary }
 
             // List of rows, one adapter per widget
             val svc = Intent(c, AgendaRemoteViewsService::class.java)

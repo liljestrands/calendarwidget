@@ -10,6 +10,7 @@ object Prefs {
     private const val KEY_HIDE_DECLINED = "hide_declined"
     private const val KEY_END_TIMES = "show_end_times"
     private const val KEY_OPACITY = "bg_opacity"
+    private const val KEY_THEME = "theme"
     private const val KEY_TITLE_DATE = "title_date"
 
     private fun sp(c: Context): SharedPreferences =
@@ -38,4 +39,8 @@ object Prefs {
     /** The date the widget header was last drawn for. */
     fun titleDate(c: Context): String? = sp(c).getString(KEY_TITLE_DATE, null)
     fun setTitleDate(c: Context, v: String) = sp(c).edit().putString(KEY_TITLE_DATE, v).apply()
+
+    /** "auto" (follow the phone), "dark" or "light". */
+    fun theme(c: Context): String = sp(c).getString(KEY_THEME, "auto") ?: "auto"
+    fun setTheme(c: Context, v: String) = sp(c).edit().putString(KEY_THEME, v).apply()
 }
