@@ -67,10 +67,7 @@ class AgendaWidgetProvider : AppWidgetProvider() {
             v.setTextViewText(R.id.title, Agenda.todayTitle())
             v.setTextViewText(R.id.subtitle, Agenda.todaySubtitle())
             Prefs.setTitleDate(c, java.time.LocalDate.now().toString())
-            // Small ready-made background with the opacity built in (no big bitmaps in updates)
-            v.setInt(R.id.bg, "setColorFilter", 0)
-            v.setInt(R.id.bg, "setImageAlpha", 255)
-            v.setImageViewResource(R.id.bg, Theme.backgroundRes(c))
+            Theme.applyBackground(v, c, R.id.bg)
             Theme.text(v, c, R.id.title) { it.primary }
             Theme.text(v, c, R.id.subtitle) { it.secondary }
             Theme.text(v, c, R.id.empty) { it.secondary }

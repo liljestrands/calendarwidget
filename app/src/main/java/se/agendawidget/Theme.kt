@@ -79,15 +79,26 @@ object Theme {
     fun tint(rv: RemoteViews, c: Context, viewId: Int, pick: (Palette) -> Int) =
         color(rv, c, viewId, "setColorFilter", pick)
 
-    /** Background shape for the current theme and opacity (res/drawable[-night]/bg_*). */
-    fun backgroundRes(c: Context): Int {
+    /**
+     * Background: in Auto on Android 12+, a white shape tinted with both colors, so the home
+     * screen switches it instantly with the phone's mode (same mechanism as the text colors).
+     * Otherwise a ready-made dark or light shape.
+     */
+    fun applyBackground(rv: RemoteViews, c: Context, viewId: Int) {
         val v = ((Prefs.opacity(c) + 2) / 5 * 5).coerceIn(30, 100)
-        val prefix = when {
-            hostDecides(c) -> "bg_auto_"
-            current(c).dark -> "bg_dark_"
-            else -> "bg_light_"
+        rv.setInt(viewId, "setImageAlpha", 255)
+        if (hostDecides(c)) {
+            rv.setImageViewResource(viewId, res(c, "bg_white_$v"))
+            rv.setColorInt(viewId, "setColorFilter", BG_LIGHT, BG_DARK)
+        } else {
+            rv.setInt(viewId, "setColorFilter", 0)
+            rv.setImageViewResource(viewId, res(c, if (current(c).dark) "bg_dark_$v" else "bg_light_$v"))
         }
-        return c.resources.getIdentifier("$prefix$v", "drawable", c.packageName)
-            .takeIf { it != 0 } ?: R.drawable.bg_dark_100
     }
+
+    private const val BG_DARK = 0xFF0F1626.toInt()
+    private const val BG_LIGHT = 0xFFF4F6FA.toInt()
+
+    private fun res(c: Context, name: String) =
+        c.resources.getIdentifier(name, "drawable", c.packageName).takeIf { it != 0 } ?: R.drawable.bg_dark_100
 }
