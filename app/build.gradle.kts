@@ -11,8 +11,9 @@ android {
         applicationId = "se.agendawidget"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.5"
+        // Versionen räknas upp automatiskt av GitHub-bygget (fortsätter från 6 / 1.5).
+        versionCode = 6 + (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInt()
+        versionName = "1.5." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
 
     // A fixed key kept in the repo, so every cloud build can be installed

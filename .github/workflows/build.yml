@@ -22,7 +22,11 @@ jobs:
       - name: Build debug APK
         run: gradle :app:assembleDebug --no-daemon
 
+      - name: Name the APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/debug/app-debug.apk "out/AgendaWidget-1.5.${GITHUB_RUN_NUMBER}.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: agenda-widget-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: AgendaWidget-1.5.${{ github.run_number }}
+          path: out/*.apk
