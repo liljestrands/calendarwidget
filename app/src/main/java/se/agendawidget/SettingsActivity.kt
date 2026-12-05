@@ -4,37 +4,38 @@ import android.Manifest
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.CalendarContract
 import android.provider.Settings
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.Gravity
-import android.widget.Button
+import android.view.View
+import android.view.WindowInsetsController
 import android.widget.CheckBox
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 
+/**
+ * Settings, styled like the widget: same navy or pale background, rounded cards and the
+ * widget's accent. Follows the widget's Theme setting (Auto / Dark / Light).
+ */
 class SettingsActivity : Activity() {
 
     private data class Cal(val id: Long, val name: String, val account: String, val color: Int, val visible: Boolean)
 
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-    private val textColor = 0xFFEEEEEE.toInt()
-    private val muted = 0xFF9A9A9A.toInt()
+    private lateinit var pal: Palette
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = 0xFF0F1626.toInt()
-        window.navigationBarColor = 0xFF0F1626.toInt()
         widgetId = intent?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
         if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
@@ -49,136 +50,233 @@ class SettingsActivity : Activity() {
         AgendaWidgetProvider.refreshAll(this)
     }
 
+    // ---- Look ----
+
     private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
 
-    private fun label(s: String, size: Float = 15f, color: Int = textColor, top: Int = 0) = TextView(this).apply {
-        this.text = s
-        textSize = size
-        setTextColor(color)
-        setPadding(0, dp(top), 0, dp(4))
+    private fun currentPalette(): Palette = when (Prefs.theme(this)) {
+        Theme.DARK -> Palette.DARK
+        Theme.LIGHT -> Palette.LIGHT
+        else -> if (Theme.systemDark(this)) Palette.DARK else Palette.LIGHT
     }
 
-    private fun section(s: String) = label(s, 13f, muted, 24)
+    private fun rounded(color: Int, radius: Int, stroke: Int? = null) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+        if (stroke != null) setStroke(dp(1), stroke)
+    }
 
-    private fun build() {
-        val col = LinearLayout(this).apply {
+    private fun text(s: CharSequence, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+        text = s
+        textSize = size
+        setTextColor(color)
+        if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
+
+    private fun lp(top: Int = 0, bottom: Int = 0) =
+        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(top); bottomMargin = dp(bottom)
+        }
+
+    /** A section title above a rounded card; returns the card to put rows in. */
+    private fun card(parent: LinearLayout, title: String): LinearLayout {
+        parent.addView(text(title.uppercase(), 11f, pal.secondary, bold = true).apply {
+            letterSpacing = 0.08f
+            setPadding(dp(6), 0, 0, dp(6))
+        }, lp(top = 22))
+        val c = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(28), dp(20), dp(28))
+            background = rounded(pal.surface, 16)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
         }
-        col.addView(label("Agenda widget", 22f))
-        col.addView(label("Shows upcoming events from the calendars synced on this phone. Read-only, and the app has no internet access.", 13f, muted, 4))
+        parent.addView(c, lp())
+        return c
+    }
 
-        if (!Agenda.hasPermission(this)) {
-            col.addView(section("Calendar access"))
-            col.addView(label("The widget needs permission to read your calendars.", 14f, textColor))
-            col.addView(Button(this).apply {
-                this.text = "Allow calendar access"
-                setOnClickListener { requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 1) }
-            })
-            col.addView(Button(this).apply {
-                this.text = "Open app settings"
-                setOnClickListener {
-                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-                }
-            })
-        } else {
-            addCalendars(col)
-        }
+    private fun tint(c: Int) = ColorStateList.valueOf(c)
 
-        // Days ahead
-        col.addView(section("Days ahead"))
-        val daysLabel = label("", 15f)
-        fun showDays(n: Int) { daysLabel.text = if (n == 1) "Today only" else "$n days" }
-        showDays(Prefs.daysAhead(this))
-        col.addView(daysLabel)
-        col.addView(SeekBar(this).apply {
-            max = 13
-            progress = Prefs.daysAhead(this@SettingsActivity) - 1
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: SeekBar, p: Int, fromUser: Boolean) {
-                    showDays(p + 1)
-                    if (fromUser) Prefs.setDaysAhead(this@SettingsActivity, p + 1)
-                }
-                override fun onStartTrackingTouch(sb: SeekBar) {}
-                override fun onStopTrackingTouch(sb: SeekBar) = AgendaWidgetProvider.refreshAll(this@SettingsActivity)
-            })
-        })
-
-        // Toggles
-        col.addView(section("Show"))
-        col.addView(toggle("Hide events I've declined", Prefs.hideDeclined(this)) { Prefs.setHideDeclined(this, it) })
-        col.addView(toggle("Show end times", Prefs.showEndTimes(this)) { Prefs.setShowEndTimes(this, it) })
-
-        // Theme
-        col.addView(section("Theme"))
-        val options = listOf(Theme.AUTO to "Auto (follow the phone)", Theme.DARK to "Dark", Theme.LIGHT to "Light")
-        col.addView(RadioGroup(this).apply {
-            orientation = RadioGroup.VERTICAL
-            val current = Prefs.theme(this@SettingsActivity)
-            options.forEachIndexed { i, (key, name) ->
-                addView(RadioButton(this@SettingsActivity).apply {
-                    id = 1000 + i
-                    text = name
-                    textSize = 15f
-                    setTextColor(this@SettingsActivity.textColor)
-                    isChecked = key == current
-                    setPadding(dp(4), dp(6), 0, dp(6))
-                })
-            }
-            setOnCheckedChangeListener { _, checkedId ->
-                val key = options.getOrNull(checkedId - 1000)?.first ?: return@setOnCheckedChangeListener
-                Prefs.setTheme(this@SettingsActivity, key)
-                AgendaWidgetProvider.refreshAll(this@SettingsActivity)
-            }
-        })
-
-        // Background opacity
-        col.addView(section("Background"))
-        val opLabel = label("", 15f)
-        fun showOp(v: Int) { opLabel.text = "Opacity $v%" }
-        showOp(30 + ((Prefs.opacity(this) - 30 + 2) / 5).coerceIn(0, 14) * 5)
-        col.addView(opLabel)
-        col.addView(SeekBar(this).apply {
-            // 5% steps from 30% to 100%
-            max = 14
-            progress = ((Prefs.opacity(this@SettingsActivity) - 30 + 2) / 5).coerceIn(0, 14)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: SeekBar, p: Int, fromUser: Boolean) {
-                    showOp(30 + p * 5)
-                    if (fromUser) Prefs.setOpacity(this@SettingsActivity, 30 + p * 5)
-                }
-                override fun onStartTrackingTouch(sb: SeekBar) {}
-                override fun onStopTrackingTouch(sb: SeekBar) = AgendaWidgetProvider.refreshAll(this@SettingsActivity)
-            })
-        })
-
-        col.addView(Button(this).apply {
-            this.text = "Done"
-            setOnClickListener {
-                AgendaWidgetProvider.refreshAll(this@SettingsActivity)
-                finish()
-            }
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(28)
-        })
-
-        setContentView(ScrollView(this).apply {
-            setBackgroundColor(0xFF0F1626.toInt())
-            addView(col)
-        })
+    private fun styleSeekBar(sb: SeekBar) {
+        sb.progressTintList = tint(pal.accent)
+        sb.thumbTintList = tint(pal.accent)
+        sb.progressBackgroundTintList = tint(pal.divider)
     }
 
     private fun toggle(s: String, checked: Boolean, onChange: (Boolean) -> Unit) = Switch(this).apply {
         text = s
         textSize = 15f
-        setTextColor(this@SettingsActivity.textColor)
+        setTextColor(pal.primary)
         isChecked = checked
         setPadding(0, dp(8), 0, dp(8))
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        thumbTintList = ColorStateList(states, intArrayOf(pal.accent, pal.secondary))
+        trackTintList = ColorStateList(states, intArrayOf(Colors.withAlpha(pal.accent, 110), pal.divider))
         setOnCheckedChangeListener { _, v ->
             onChange(v)
             AgendaWidgetProvider.refreshAll(this@SettingsActivity)
         }
     }
+
+    private fun divider() = View(this).apply { setBackgroundColor(pal.divider) }
+
+    // ---- Screen ----
+
+    private fun build() {
+        pal = currentPalette()
+        styleWindow()
+
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(24), dp(18), dp(28))
+        }
+
+        // Header, like the widget's: big title, quiet line under it
+        col.addView(text("Agenda", 26f, pal.primary, bold = true))
+        col.addView(
+            text("Upcoming events from the calendars synced on this phone. Read-only, and the app has no internet access.", 13f, pal.secondary),
+            lp(top = 4)
+        )
+
+        if (!Agenda.hasPermission(this)) {
+            val c = card(col, "Calendar access")
+            c.addView(text("The widget needs permission to read your calendars.", 14f, pal.primary))
+            c.addView(button("Allow calendar access", primary = true) {
+                requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 1)
+            }, lp(top = 12))
+            c.addView(button("Open app settings", primary = false) {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }, lp(top = 8))
+        } else {
+            addCalendars(col)
+        }
+
+        // Days ahead
+        run {
+            val c = card(col, "Days ahead")
+            val value = text("", 15f, pal.primary)
+            fun show(n: Int) { value.text = if (n == 1) "Today only" else "$n days" }
+            show(Prefs.daysAhead(this))
+            c.addView(value)
+            c.addView(SeekBar(this).apply {
+                max = 13
+                progress = Prefs.daysAhead(this@SettingsActivity) - 1
+                styleSeekBar(this)
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(sb: SeekBar, p: Int, fromUser: Boolean) {
+                        show(p + 1)
+                        if (fromUser) Prefs.setDaysAhead(this@SettingsActivity, p + 1)
+                    }
+                    override fun onStartTrackingTouch(sb: SeekBar) {}
+                    override fun onStopTrackingTouch(sb: SeekBar) = AgendaWidgetProvider.refreshAll(this@SettingsActivity)
+                })
+            }, lp(top = 8))
+        }
+
+        // Show
+        run {
+            val c = card(col, "Show")
+            c.addView(toggle("Hide events I've declined", Prefs.hideDeclined(this)) { Prefs.setHideDeclined(this, it) })
+            c.addView(divider(), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+            c.addView(toggle("Show end times", Prefs.showEndTimes(this)) { Prefs.setShowEndTimes(this, it) })
+        }
+
+        // Theme: three segments, like a pill switch
+        run {
+            val c = card(col, "Theme")
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                background = rounded(pal.divider, 12)
+                setPadding(dp(3), dp(3), dp(3), dp(3))
+            }
+            val current = Prefs.theme(this)
+            listOf(Theme.AUTO to "Auto", Theme.DARK to "Dark", Theme.LIGHT to "Light").forEach { (key, name) ->
+                val selected = key == current
+                row.addView(text(name, 14f, if (selected) pal.onAccent else pal.primary, bold = selected).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(9), 0, dp(9))
+                    if (selected) background = rounded(pal.accent, 10)
+                    setOnClickListener {
+                        if (!selected) {
+                            Prefs.setTheme(this@SettingsActivity, key)
+                            AgendaWidgetProvider.refreshAll(this@SettingsActivity)
+                            build() // redraw settings in the new theme
+                        }
+                    }
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            }
+            c.addView(row)
+            c.addView(text("Auto follows your phone's dark mode.", 12f, pal.secondary), lp(top = 8))
+        }
+
+        // Background opacity
+        run {
+            val c = card(col, "Background")
+            val value = text("", 15f, pal.primary)
+            fun show(v: Int) { value.text = "Opacity $v%" }
+            show(30 + ((Prefs.opacity(this) - 30 + 2) / 5).coerceIn(0, 14) * 5)
+            c.addView(value)
+            c.addView(SeekBar(this).apply {
+                // 5% steps from 30% to 100%
+                max = 14
+                progress = ((Prefs.opacity(this@SettingsActivity) - 30 + 2) / 5).coerceIn(0, 14)
+                styleSeekBar(this)
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(sb: SeekBar, p: Int, fromUser: Boolean) {
+                        show(30 + p * 5)
+                        if (fromUser) Prefs.setOpacity(this@SettingsActivity, 30 + p * 5)
+                    }
+                    override fun onStartTrackingTouch(sb: SeekBar) {}
+                    override fun onStopTrackingTouch(sb: SeekBar) = AgendaWidgetProvider.refreshAll(this@SettingsActivity)
+                })
+            }, lp(top = 8))
+            c.addView(text("Light mode never goes below 80%, so it stays readable.", 12f, pal.secondary), lp(top = 4))
+        }
+
+        col.addView(button("Done", primary = true) {
+            AgendaWidgetProvider.refreshAll(this)
+            finish()
+        }, lp(top = 26))
+
+        // Installed version
+        col.addView(text("Version ${installedVersion()}", 12f, pal.secondary).apply {
+            gravity = Gravity.CENTER
+        }, lp(top = 16))
+
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(pal.background)
+            fitsSystemWindows = true // stay clear of the status bar on newer Android
+            addView(col)
+        })
+    }
+
+    private fun button(label: String, primary: Boolean, onClick: () -> Unit) =
+        text(label, 15f, if (primary) pal.onAccent else pal.primary, bold = true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(13), 0, dp(13))
+            background = if (primary) rounded(pal.accent, 14) else rounded(pal.surface, 14, stroke = pal.divider)
+            setOnClickListener { onClick() }
+        }
+
+    private fun installedVersion(): String = try {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+    } catch (_: Exception) {
+        "?"
+    }
+
+    @Suppress("DEPRECATION")
+    private fun styleWindow() {
+        window.statusBarColor = pal.background
+        window.navigationBarColor = pal.background
+        val lightBars = !pal.dark
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (lightBars) mask else 0, mask)
+        } else {
+            window.decorView.systemUiVisibility = if (lightBars)
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
+        }
+    }
+
+    // ---- Calendars ----
 
     private fun loadCalendars(): List<Cal> {
         val out = ArrayList<Cal>()
@@ -208,10 +306,10 @@ class SettingsActivity : Activity() {
     }
 
     private fun addCalendars(col: LinearLayout) {
-        col.addView(section("Calendars"))
+        val c = card(col, "Calendars")
         val cals = loadCalendars()
         if (cals.isEmpty()) {
-            col.addView(label("No synced calendars found. In the Google Calendar app, open Settings, tap a calendar and turn on Sync.", 14f, textColor))
+            c.addView(text("No synced calendars found. In the Google Calendar app, open Settings, tap a calendar and turn on Sync.", 14f, pal.primary))
             return
         }
         val saved = Prefs.selectedCalendars(this)
@@ -219,19 +317,32 @@ class SettingsActivity : Activity() {
         var lastAccount: String? = null
         for (cal in cals) {
             if (cal.account != lastAccount) {
-                col.addView(label(cal.account, 12f, muted, 8))
+                c.addView(text(cal.account, 12f, pal.secondary).apply {
+                    setPadding(0, if (lastAccount == null) 0 else dp(10), 0, dp(2))
+                })
                 lastAccount = cal.account
             }
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
+            // Calendar color as a dot, like the widget's bars
+            row.addView(View(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(pal.bar(cal.color))
+                }
+            }, LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(10) })
             val box = CheckBox(this).apply {
-                val name = SpannableString("●  ${cal.name}")
-                name.setSpan(ForegroundColorSpan(cal.color), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                text = name
+                text = cal.name
                 textSize = 15f
-                setTextColor(this@SettingsActivity.textColor)
+                setTextColor(pal.primary)
+                layoutDirection = View.LAYOUT_DIRECTION_RTL // checkbox on the right
+                textAlignment = View.TEXT_ALIGNMENT_VIEW_END
+                buttonTintList = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(pal.accent, pal.secondary)
+                )
                 isChecked = saved?.contains(cal.id) ?: cal.visible
             }
             boxes += cal to box
@@ -239,8 +350,8 @@ class SettingsActivity : Activity() {
                 Prefs.setSelectedCalendars(this, boxes.filter { it.second.isChecked }.map { it.first.id }.toSet())
                 AgendaWidgetProvider.refreshAll(this)
             }
-            row.addView(box)
-            col.addView(row)
+            row.addView(box, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            c.addView(row)
         }
     }
 

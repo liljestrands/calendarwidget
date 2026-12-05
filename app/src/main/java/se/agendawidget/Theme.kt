@@ -17,6 +17,17 @@ class Palette(val dark: Boolean) {
     val secondary = if (dark) 0xFF9A9A9A.toInt() else 0xFF3F4654.toInt()
     val location = if (dark) 0xFF8A8A8A.toInt() else 0xFF4E5564.toInt()
     val icon = if (dark) 0xFF8A8A8A.toInt() else 0xFF5A6170.toInt()
+    val divider = if (dark) 0x1FFFFFFF else 0x1F161C28
+    val quiet = if (dark) 0xFF6F7A8C.toInt() else 0xFF5A6170.toInt()
+
+    // Settings screen
+    val surface = if (dark) 0xFF182136.toInt() else 0xFFFFFFFF.toInt()
+    val accent = if (dark) 0xFF7FD4B6.toInt() else 0xFF1D8A68.toInt()
+    val onAccent = if (dark) 0xFF04342C.toInt() else 0xFFFFFFFF.toInt()
+
+    /** Background opacity (0-255) for this look: light mode never goes below 80%, so it stays readable. */
+    fun backgroundAlpha(percent: Int): Int =
+        ((if (dark) percent else maxOf(percent, 80)) * 255 / 100).coerceIn(0, 255)
 
     /** Same color, faded (for events continuing from an earlier day). */
     fun dim(c: Int) = Colors.withAlpha(c, if (dark) 0x99 else 0xB3)

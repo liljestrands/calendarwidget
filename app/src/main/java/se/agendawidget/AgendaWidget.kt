@@ -45,6 +45,7 @@ import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import androidx.glance.text.FontStyle
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -71,8 +72,8 @@ class AgendaWidget : GlanceAppWidget() {
         val big = size.height >= 220.dp
         val narrow = size.width < 200.dp
         val col = Colorizer(c)
-        val opacity = (Prefs.opacity(c) * 255 / 100).coerceIn(0, 255)
-        val bg = col.of { Colors.withAlpha(it.background, opacity) }
+        val opacity = Prefs.opacity(c)
+        val bg = col.of { Colors.withAlpha(it.background, it.backgroundAlpha(opacity)) }
         val hasPermission = Agenda.hasPermission(c)
         val rows = if (hasPermission) Agenda.build(c, big = true).rows else emptyList()
 
@@ -130,11 +131,29 @@ class AgendaWidget : GlanceAppWidget() {
                             is AgendaRow.AllDay -> AllDayRow(c, col, row)
                             is AgendaRow.Now -> NowCard(c, col, row, big, narrow)
                             is AgendaRow.Event -> EventRow(c, col, row, big)
+                            AgendaRow.TodayDivider -> TodayDivider(col)
+                            AgendaRow.NothingToday -> NothingToday(col)
                         }
                     }
                 }
             }
         }
+    }
+
+    @Composable
+    private fun TodayDivider(col: Colorizer) {
+        Box(modifier = GlanceModifier.fillMaxWidth().padding(top = 7.dp, bottom = 1.dp, end = 4.dp)) {
+            Box(GlanceModifier.fillMaxWidth().height(1.dp).background(col.of { it.divider })) {}
+        }
+    }
+
+    @Composable
+    private fun NothingToday(col: Colorizer) {
+        Text(
+            "Nothing more today", maxLines = 1,
+            style = TextStyle(color = col.of { it.quiet }, fontSize = 12.sp, fontStyle = FontStyle.Italic),
+            modifier = GlanceModifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp)
+        )
     }
 
     @Composable

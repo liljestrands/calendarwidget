@@ -26,6 +26,12 @@ data class Ev(
 sealed class AgendaRow {
     data class Header(val text: String, val dayStart: Long) : AgendaRow()
 
+    /** Thin line between today and the following days. */
+    object TodayDivider : AgendaRow()
+
+    /** Shown when today has nothing left but later days do. */
+    object NothingToday : AgendaRow()
+
     data class Chip(val ev: Ev, val text: String)
     data class AllDay(val chips: List<Chip>) : AgendaRow()
 
@@ -143,6 +149,7 @@ object Agenda {
 
         val rows = ArrayList<AgendaRow>()
         val nowEvents = ArrayList<Ev>()
+        var dividerAdded = false
 
         for (i in 0 until days) {
             val date = today.plusDays(i.toLong())
@@ -174,6 +181,12 @@ object Agenda {
 
             if (chips.isEmpty() && nowList.isEmpty() && cont.isEmpty() && regular.isEmpty()) continue
 
+            if (i > 0 && !dividerAdded) {
+                // Keep today apart from the following days
+                if (rows.isEmpty()) rows += AgendaRow.NothingToday
+                rows += AgendaRow.TodayDivider
+                dividerAdded = true
+            }
             if (i > 0) rows += AgendaRow.Header(dayHeader(today, date), ds)
 
             // Pair short chips two per row
