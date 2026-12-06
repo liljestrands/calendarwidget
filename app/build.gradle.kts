@@ -9,7 +9,8 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "se.agendawidget"
+        // Mammas version: its own app, so it can sit next to the regular agenda widget
+        applicationId = "se.agendawidget.mamma"
         minSdk = 26
         targetSdk = 35
         // The version counts up by itself with every GitHub build (run number).

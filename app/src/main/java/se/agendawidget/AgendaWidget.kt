@@ -90,22 +90,22 @@ class AgendaWidget : GlanceAppWidget() {
                 Column(modifier = GlanceModifier.defaultWeight().clickable(openToday(c))) {
                     Text(
                         Agenda.todayTitle(), maxLines = 1,
-                        style = TextStyle(color = col.of { it.primary }, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        style = TextStyle(color = col.of { it.primary }, fontSize = 20.sp, fontWeight = FontWeight.Medium)
                     )
                     Text(
                         Agenda.todaySubtitle(), maxLines = 1,
-                        style = TextStyle(color = col.of { it.secondary }, fontSize = 12.sp)
+                        style = TextStyle(color = col.of { it.secondary }, fontSize = 14.sp)
                     )
                 }
                 Image(
                     provider = ImageProvider(R.drawable.ic_add),
-                    contentDescription = "New event",
+                    contentDescription = "Ny händelse",
                     colorFilter = ColorFilter.tint(col.of { it.icon }),
                     modifier = GlanceModifier.size(32.dp).padding(7.dp).clickable(newEvent(c))
                 )
                 Image(
                     provider = ImageProvider(R.drawable.ic_refresh),
-                    contentDescription = "Refresh",
+                    contentDescription = "Uppdatera",
                     colorFilter = ColorFilter.tint(col.of { it.icon }),
                     modifier = GlanceModifier.size(32.dp).padding(7.dp).clickable(actionRunCallback<RefreshAction>())
                 )
@@ -113,15 +113,15 @@ class AgendaWidget : GlanceAppWidget() {
 
             if (rows.isEmpty()) {
                 val msg = when {
-                    !hasPermission -> "Tap to allow calendar access"
-                    Prefs.daysAhead(c) == 1 -> "Nothing more today"
-                    else -> "No events in the next ${Prefs.daysAhead(c)} days"
+                    !hasPermission -> "Tryck för att ge tillgång till kalendern"
+                    Prefs.daysAhead(c) == 1 -> "Inget mer idag"
+                    else -> "Inget i kalendern de närmaste ${Prefs.daysAhead(c)} dagarna"
                 }
                 Box(
                     modifier = GlanceModifier.fillMaxSize().clickable(openSettings(c)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(msg, style = TextStyle(color = col.of { it.secondary }, fontSize = 13.sp))
+                    Text(msg, style = TextStyle(color = col.of { it.secondary }, fontSize = 15.sp))
                 }
             } else {
                 LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
@@ -150,8 +150,8 @@ class AgendaWidget : GlanceAppWidget() {
     @Composable
     private fun NothingToday(col: Colorizer) {
         Text(
-            "Nothing more today", maxLines = 1,
-            style = TextStyle(color = col.of { it.quiet }, fontSize = 12.sp, fontStyle = FontStyle.Italic),
+            "Inget mer idag", maxLines = 1,
+            style = TextStyle(color = col.of { it.quiet }, fontSize = 14.sp, fontStyle = FontStyle.Italic),
             modifier = GlanceModifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp)
         )
     }
@@ -160,8 +160,8 @@ class AgendaWidget : GlanceAppWidget() {
     private fun DayHeader(c: Context, col: Colorizer, r: AgendaRow.Header) {
         Text(
             r.text, maxLines = 1,
-            style = TextStyle(color = col.of { it.secondary }, fontSize = 12.sp),
-            modifier = GlanceModifier.fillMaxWidth().padding(top = 10.dp, bottom = 3.dp).clickable(openDay(c, r.dayStart))
+            style = TextStyle(color = col.of { it.secondary }, fontSize = 14.sp),
+            modifier = GlanceModifier.fillMaxWidth().padding(top = 13.dp, bottom = 4.dp).clickable(openDay(c, r.dayStart))
         )
     }
 
@@ -175,15 +175,15 @@ class AgendaWidget : GlanceAppWidget() {
                     modifier = GlanceModifier.defaultWeight()
                         .background(col.of { it.tintFill(k, strong = false) })
                         .cornerRadius(8.dp)
-                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
                         .clickable(openEvent(c, chip.ev)),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
-                        GlanceModifier.size(6.dp).background(col.of { it.bar(k) }).cornerRadius(3.dp)
+                        GlanceModifier.size(8.dp).background(col.of { it.bar(k) }).cornerRadius(4.dp)
                     ) {}
                     Spacer(GlanceModifier.width(7.dp))
-                    Text(chip.text, maxLines = 1, style = TextStyle(color = col.of { it.chipText(k) }, fontSize = 12.sp))
+                    Text(chip.text, maxLines = 2, style = TextStyle(color = col.of { it.chipText(k) }, fontSize = 14.sp))
                 }
             }
         }
@@ -205,26 +205,26 @@ class AgendaWidget : GlanceAppWidget() {
                         modifier = GlanceModifier.background(col.of { it.pillBg(k) }).cornerRadius(10.dp)
                             .padding(horizontal = 7.dp, vertical = 1.dp)
                     ) {
-                        Text("Now", style = TextStyle(color = col.of { it.pillText(k) }, fontSize = 11.sp, fontWeight = FontWeight.Medium))
+                        Text("Nu", style = TextStyle(color = col.of { it.pillText(k) }, fontSize = 13.sp, fontWeight = FontWeight.Medium))
                     }
                     Spacer(GlanceModifier.width(7.dp))
                     Text(
-                        r.ev.title, maxLines = 1,
+                        r.ev.title, maxLines = 2,
                         style = TextStyle(
                             color = col.of { it.primary },
-                            fontSize = if (r.compact) 13.sp else 15.sp,
+                            fontSize = if (r.compact) 15.sp else 17.sp,
                             fontWeight = FontWeight.Medium
                         )
                     )
                 }
                 Row(modifier = GlanceModifier.padding(top = 2.dp)) {
-                    Text(r.leftText, maxLines = 1, style = TextStyle(color = col.of { it.accent(k) }, fontSize = 12.sp))
+                    Text(r.leftText, maxLines = 1, style = TextStyle(color = col.of { it.accent(k) }, fontSize = 14.sp))
                     if (r.sinceText != null && !r.compact) {
-                        Text("  ·  ${r.sinceText}", maxLines = 1, style = TextStyle(color = col.of { it.muted(k) }, fontSize = 12.sp))
+                        Text("  ·  ${r.sinceText}", maxLines = 1, style = TextStyle(color = col.of { it.muted(k) }, fontSize = 14.sp))
                     }
                 }
                 if (big && r.location != null) {
-                    Text(r.location, maxLines = 1, style = TextStyle(color = col.of { it.muted(k) }, fontSize = 11.sp))
+                    Text(r.location, maxLines = 1, style = TextStyle(color = col.of { it.muted(k) }, fontSize = 13.sp))
                 }
                 Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     LinearProgressIndicator(
@@ -236,8 +236,8 @@ class AgendaWidget : GlanceAppWidget() {
                     if (!r.compact) {
                         Spacer(GlanceModifier.width(7.dp))
                         Text(
-                            if (narrow) r.endsText.removePrefix("ends ") else r.endsText, maxLines = 1,
-                            style = TextStyle(color = col.of { it.muted(k) }, fontSize = 11.sp)
+                            if (narrow) r.endsText.removePrefix("slutar ") else r.endsText, maxLines = 1,
+                            style = TextStyle(color = col.of { it.muted(k) }, fontSize = 13.sp)
                         )
                     }
                 }
@@ -249,26 +249,26 @@ class AgendaWidget : GlanceAppWidget() {
     private fun EventRow(c: Context, col: Colorizer, r: AgendaRow.Event, big: Boolean) {
         val k = r.ev.color
         val cont = r.continuation
-        Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp, end = 4.dp).clickable(openEvent(c, r.ev))) {
+        Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 5.dp, bottom = 5.dp, end = 4.dp).clickable(openEvent(c, r.ev))) {
             Box(
-                GlanceModifier.width(3.dp).fillMaxHeight()
+                GlanceModifier.width(4.dp).fillMaxHeight()
                     .background(col.of { if (cont) Colors.withAlpha(it.bar(k), 130) else it.bar(k) })
                     .cornerRadius(2.dp)
             ) {}
             Spacer(GlanceModifier.width(9.dp))
-            Column(modifier = GlanceModifier.width(42.dp)) {
+            Column(modifier = GlanceModifier.width(50.dp)) {
                 Text(
                     r.startText, maxLines = 1,
-                    style = TextStyle(color = col.of { if (cont) it.dim(it.time) else it.time }, fontSize = 12.sp)
+                    style = TextStyle(color = col.of { if (cont) it.dim(it.time) else it.time }, fontSize = 14.sp)
                 )
                 if (r.endText != null) {
-                    Text(r.endText, maxLines = 1, style = TextStyle(color = col.of { it.endTime }, fontSize = 11.sp))
+                    Text(r.endText, maxLines = 1, style = TextStyle(color = col.of { it.endTime }, fontSize = 13.sp))
                 }
             }
             Column(modifier = GlanceModifier.defaultWeight()) {
                 Text(
-                    r.ev.title, maxLines = 1,
-                    style = TextStyle(color = col.of { if (cont) it.dim(it.primary) else it.primary }, fontSize = 13.sp)
+                    r.ev.title, maxLines = 2,
+                    style = TextStyle(color = col.of { if (cont) it.dim(it.primary) else it.primary }, fontSize = 15.sp)
                 )
                 val cd = r.countdown
                 if (cd != null) {
@@ -276,13 +276,13 @@ class AgendaWidget : GlanceAppWidget() {
                         cd, maxLines = 1,
                         style = TextStyle(
                             color = col.of { it.accent(k) },
-                            fontSize = if (r.countdownBold) 12.sp else 11.sp,
+                            fontSize = if (r.countdownBold) 14.sp else 13.sp,
                             fontWeight = if (r.countdownBold) FontWeight.Bold else FontWeight.Normal
                         )
                     )
                 }
                 if (big && r.location != null) {
-                    Text(r.location, maxLines = 1, style = TextStyle(color = col.of { it.location }, fontSize = 11.sp))
+                    Text(r.location, maxLines = 1, style = TextStyle(color = col.of { it.location }, fontSize = 13.sp))
                 }
             }
         }

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Agenda Widget</string>
-    <string name="widget_name">Agenda</string>
-    <string name="widget_description">Upcoming events from your Google calendars</string>
-    <string name="add_event">New event</string>
-    <string name="refresh">Refresh</string>
+    <string name="app_name">Kalender</string>
+    <string name="widget_name">Kalender</string>
+    <string name="widget_description">Kommande händelser från dina kalendrar</string>
+    <string name="add_event">Ny händelse</string>
+    <string name="refresh">Uppdatera</string>
 </resources>

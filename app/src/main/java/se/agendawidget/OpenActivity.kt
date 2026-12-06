@@ -22,7 +22,7 @@ class OpenActivity : Activity() {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
             } catch (e: ActivityNotFoundException) {
-                Toast.makeText(this, "No calendar app found", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Hittade ingen kalenderapp", Toast.LENGTH_SHORT).show()
             }
             finish()
             return
@@ -36,7 +36,7 @@ class OpenActivity : Activity() {
             try {
                 startActivity(target)
             } catch (e: ActivityNotFoundException) {
-                Toast.makeText(this, "No calendar app found", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Hittade ingen kalenderapp", Toast.LENGTH_SHORT).show()
             }
         }
         finish()

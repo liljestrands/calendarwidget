@@ -65,20 +65,28 @@ object Agenda {
     /** Countdowns show minutes when an event starts within this time. */
     private const val MINUTES_WINDOW = 3 * HOUR
 
-    private val dayShortFmt = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
-    private val dayLabelFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+    // Swedish dates (mammas version)
+    private val SV = Locale.forLanguageTag("sv-SE")
+    private val dayShortFmt = DateTimeFormatter.ofPattern("EEE", SV)
+
+    private fun cap(s: String) = s.replaceFirstChar { it.titlecase(SV) }
+
+    /** "måndag 7 dec" */
+    private fun dayLabel(d: LocalDate) =
+        d.format(DateTimeFormatter.ofPattern("EEEE d", SV)) + " " +
+            d.format(DateTimeFormatter.ofPattern("MMM", SV)).removeSuffix(".")
 
     fun hasPermission(c: Context) =
         c.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
     /** Header line 1: the weekday in full, e.g. "Thursday". */
-    fun todayTitle(): String = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH))
+    fun todayTitle(): String = cap(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE", SV)))
 
     /** Header line 2, e.g. "Today · 3 Dec". */
-    fun todaySubtitle(): String = "Today · " + LocalDate.now().format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))
+    fun todaySubtitle(): String = "Idag · " + LocalDate.now().format(DateTimeFormatter.ofPattern("d MMMM", SV))
 
     private fun timeFmt(c: Context): DateTimeFormatter =
-        DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(c)) "HH:mm" else "h:mm a", Locale.ENGLISH)
+        DateTimeFormatter.ofPattern("HH:mm", SV)
 
     private fun loadInstances(c: Context, from: Long, to: Long): List<Ev> {
         val selected = Prefs.selectedCalendars(c)
@@ -115,7 +123,7 @@ object Agenda {
                 ) continue
                 out += Ev(
                     eventId = cur.getLong(0),
-                    title = cur.getString(1)?.takeIf { it.isNotBlank() } ?: "(No title)",
+                    title = cur.getString(1)?.takeIf { it.isNotBlank() } ?: "(Ingen titel)",
                     begin = cur.getLong(2),
                     end = cur.getLong(3),
                     allDay = cur.getInt(4) == 1,
@@ -136,7 +144,7 @@ object Agenda {
         fun startOf(d: LocalDate) = d.atStartOfDay(zone).toInstant().toEpochMilli()
         fun localDate(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
         fun time(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).format(tf)
-        fun dayShort(d: LocalDate) = d.format(dayShortFmt)
+        fun dayShort(d: LocalDate) = d.format(dayShortFmt).removeSuffix(".")
 
         val todayStart = startOf(today)
         val nextMidnight = startOf(today.plusDays(1))
@@ -164,7 +172,7 @@ object Agenda {
                 if (date.isBefore(s) || !date.isBefore(en)) return@mapNotNull null
                 val span = (en.toEpochDay() - s.toEpochDay()).toInt()
                 val text = if (span > 1) {
-                    "${e.title}, day ${date.toEpochDay() - s.toEpochDay() + 1} of $span"
+                    "${e.title}, dag ${date.toEpochDay() - s.toEpochDay() + 1} av $span"
                 } else e.title
                 AgendaRow.Chip(e, text)
             }.sortedBy { it.text.lowercase() }
@@ -194,7 +202,7 @@ object Agenda {
             while (k < chips.size) {
                 val a = chips[k]
                 val b = chips.getOrNull(k + 1)
-                if (b != null && a.text.length <= 16 && b.text.length <= 16) {
+                if (false && b != null) { // mammas version: one all-day item per row
                     rows += AgendaRow.AllDay(listOf(a, b)); k += 2
                 } else {
                     rows += AgendaRow.AllDay(listOf(a)); k += 1
@@ -211,10 +219,10 @@ object Agenda {
                     location = if (!compact) e.location else null,
                     leftText = leftText(e.end - now),
                     sinceText = if (e.begin < todayStart) {
-                        "since ${dayShort(localDate(e.begin))} ${time(e.begin)}"
+                        "sedan ${dayShort(localDate(e.begin))} ${time(e.begin)}"
                     } else null,
-                    endsText = if (endDate == today) "ends ${time(e.end)}"
-                    else "ends ${dayShort(endDate)} ${time(e.end)}",
+                    endsText = if (endDate == today) "slutar ${time(e.end)}"
+                    else "slutar ${dayShort(endDate)} ${time(e.end)}",
                     progress = ((now - e.begin).toFloat() / (e.end - e.begin)).coerceIn(0f, 1f),
                 )
             }
@@ -258,14 +266,14 @@ object Agenda {
 
     private fun dayHeader(today: LocalDate, date: LocalDate): String {
         val diff = date.toEpochDay() - today.toEpochDay()
-        val label = date.format(dayLabelFmt)
+        val label = dayLabel(date)
         // Weeks start on Monday: "next week" is from the coming Monday to the Sunday after it.
         val nextMonday = today.with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.MONDAY))
         return when {
-            diff == 1L -> "Tomorrow · $label"
-            !date.isBefore(nextMonday.plusWeeks(1)) -> "$label · in 2 weeks"
-            !date.isBefore(nextMonday) -> "$label · next week"
-            else -> label
+            diff == 1L -> "Imorgon · $label"
+            !date.isBefore(nextMonday.plusWeeks(1)) -> "${cap(label)} · om 2 veckor"
+            !date.isBefore(nextMonday) -> "${cap(label)} · nästa vecka"
+            else -> cap(label)
         }
     }
 
@@ -274,25 +282,25 @@ object Agenda {
     private fun hm(m: Long): String {
         val h = m / 60
         val r = m % 60
-        return if (r == 0L) "$h h" else "$h h $r min"
+        return if (r == 0L) "$h tim" else "$h tim $r min"
     }
 
     fun inText(ms: Long): String {
         val m = minutesCeil(ms)
         return when {
-            m < 60 -> "in $m min"
-            m < 180 -> "in ${hm(m)}"
-            else -> "in ${(m + 30) / 60} h"
+            m < 60 -> "om $m min"
+            m < 180 -> "om ${hm(m)}"
+            else -> "om ${(m + 30) / 60} tim"
         }
     }
 
     fun leftText(ms: Long): String {
         val m = minutesCeil(ms)
         return when {
-            m < 60 -> "$m min left"
-            m < 180 -> "${hm(m)} left"
-            m < 48 * 60 -> "${(m + 30) / 60} h left"
-            else -> "${(m + 720) / 1440} days left"
+            m < 60 -> "$m min kvar"
+            m < 180 -> "${hm(m)} kvar"
+            m < 48 * 60 -> "${(m + 30) / 60} tim kvar"
+            else -> "${(m + 720) / 1440} dagar kvar"
         }
     }
 }

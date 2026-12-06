@@ -129,19 +129,19 @@ class SettingsActivity : Activity() {
         }
 
         // Header, like the widget's: big title, quiet line under it
-        col.addView(text("Agenda", 26f, pal.primary, bold = true))
+        col.addView(text("Kalender", 26f, pal.primary, bold = true))
         col.addView(
-            text("Upcoming events from the calendars synced on this phone. Read-only, and the app has no internet access.", 13f, pal.secondary),
+            text("Visar kommande händelser från kalendrarna i telefonen. Appen kan bara läsa, och den använder inte internet.", 13f, pal.secondary),
             lp(top = 4)
         )
 
         if (!Agenda.hasPermission(this)) {
-            val c = card(col, "Calendar access")
-            c.addView(text("The widget needs permission to read your calendars.", 14f, pal.primary))
-            c.addView(button("Allow calendar access", primary = true) {
+            val c = card(col, "Kalenderåtkomst")
+            c.addView(text("Widgeten behöver lov att läsa dina kalendrar.", 14f, pal.primary))
+            c.addView(button("Tillåt kalenderåtkomst", primary = true) {
                 requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 1)
             }, lp(top = 12))
-            c.addView(button("Open app settings", primary = false) {
+            c.addView(button("Öppna appinställningar", primary = false) {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
             }, lp(top = 8))
         } else {
@@ -150,9 +150,9 @@ class SettingsActivity : Activity() {
 
         // Days ahead
         run {
-            val c = card(col, "Days ahead")
+            val c = card(col, "Dagar framåt")
             val value = text("", 15f, pal.primary)
-            fun show(n: Int) { value.text = if (n == 1) "Today only" else "$n days" }
+            fun show(n: Int) { value.text = if (n == 1) "Bara idag" else "$n dagar" }
             show(Prefs.daysAhead(this))
             c.addView(value)
             c.addView(SeekBar(this).apply {
@@ -172,22 +172,22 @@ class SettingsActivity : Activity() {
 
         // Show
         run {
-            val c = card(col, "Show")
-            c.addView(toggle("Hide events I've declined", Prefs.hideDeclined(this)) { Prefs.setHideDeclined(this, it) })
+            val c = card(col, "Visa")
+            c.addView(toggle("Dölj händelser jag har tackat nej till", Prefs.hideDeclined(this)) { Prefs.setHideDeclined(this, it) })
             c.addView(divider(), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
-            c.addView(toggle("Show end times", Prefs.showEndTimes(this)) { Prefs.setShowEndTimes(this, it) })
+            c.addView(toggle("Visa sluttider", Prefs.showEndTimes(this)) { Prefs.setShowEndTimes(this, it) })
         }
 
         // Theme: three segments, like a pill switch
         run {
-            val c = card(col, "Theme")
+            val c = card(col, "Tema")
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 background = rounded(pal.divider, 12)
                 setPadding(dp(3), dp(3), dp(3), dp(3))
             }
             val current = Prefs.theme(this)
-            listOf(Theme.AUTO to "Auto", Theme.DARK to "Dark", Theme.LIGHT to "Light").forEach { (key, name) ->
+            listOf(Theme.AUTO to "Auto", Theme.DARK to "Mörkt", Theme.LIGHT to "Ljust").forEach { (key, name) ->
                 val selected = key == current
                 row.addView(text(name, 14f, if (selected) pal.onAccent else pal.primary, bold = selected).apply {
                     gravity = Gravity.CENTER
@@ -203,14 +203,14 @@ class SettingsActivity : Activity() {
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             }
             c.addView(row)
-            c.addView(text("Auto follows your phone's dark mode.", 12f, pal.secondary), lp(top = 8))
+            c.addView(text("Auto följer telefonens mörka läge.", 12f, pal.secondary), lp(top = 8))
         }
 
         // Background opacity
         run {
-            val c = card(col, "Background")
+            val c = card(col, "Bakgrund")
             val value = text("", 15f, pal.primary)
-            fun show(v: Int) { value.text = "Opacity $v%" }
+            fun show(v: Int) { value.text = "Täckning $v %" }
             show(30 + ((Prefs.opacity(this) - 30 + 2) / 5).coerceIn(0, 14) * 5)
             c.addView(value)
             c.addView(SeekBar(this).apply {
@@ -227,10 +227,10 @@ class SettingsActivity : Activity() {
                     override fun onStopTrackingTouch(sb: SeekBar) = AgendaWidgetProvider.refreshAll(this@SettingsActivity)
                 })
             }, lp(top = 8))
-            c.addView(text("Light mode never goes below 80%, so it stays readable.", 12f, pal.secondary), lp(top = 4))
+            c.addView(text("I ljust läge blir den aldrig lägre än 80 %, så att texten syns.", 12f, pal.secondary), lp(top = 4))
         }
 
-        col.addView(button("Done", primary = true) {
+        col.addView(button("Klar", primary = true) {
             AgendaWidgetProvider.refreshAll(this)
             finish()
         }, lp(top = 26))
@@ -315,7 +315,7 @@ class SettingsActivity : Activity() {
             )?.use { c ->
                 while (c.moveToNext()) {
                     out += Cal(
-                        c.getLong(0), c.getString(1) ?: "Calendar", c.getString(2) ?: "",
+                        c.getLong(0), c.getString(1) ?: "Kalender", c.getString(2) ?: "",
                         c.getInt(3) or 0xFF000000.toInt(), c.getInt(4) == 1
                     )
                 }
@@ -326,10 +326,10 @@ class SettingsActivity : Activity() {
     }
 
     private fun addCalendars(col: LinearLayout) {
-        val c = card(col, "Calendars")
+        val c = card(col, "Kalendrar")
         val cals = loadCalendars()
         if (cals.isEmpty()) {
-            c.addView(text("No synced calendars found. In the Google Calendar app, open Settings, tap a calendar and turn on Sync.", 14f, pal.primary))
+            c.addView(text("Hittade inga kalendrar. Öppna Google Kalender, gå till Inställningar, tryck på en kalender och slå på Synkronisera.", 14f, pal.primary))
             return
         }
         val saved = Prefs.selectedCalendars(this)
