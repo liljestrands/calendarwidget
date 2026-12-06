@@ -122,7 +122,6 @@ class SettingsActivity : Activity() {
 
     private fun build() {
         pal = currentPalette()
-        styleWindow()
 
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -241,11 +240,32 @@ class SettingsActivity : Activity() {
             gravity = Gravity.CENTER
         }, lp(top = 16))
 
-        setContentView(ScrollView(this).apply {
+        val scroll = ScrollView(this).apply {
             setBackgroundColor(pal.background)
-            fitsSystemWindows = true // stay clear of the status bar on newer Android
             addView(col)
-        })
+        }
+        // Keep the content clear of the status bar (clock) and the navigation bar
+        val basePadTop = col.paddingTop
+        val basePadBottom = col.paddingBottom
+        scroll.setOnApplyWindowInsetsListener { _, insets ->
+            val top: Int
+            val bottom: Int
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars())
+                top = bars.top; bottom = bars.bottom
+            } else {
+                @Suppress("DEPRECATION")
+                top = insets.systemWindowInsetTop
+                @Suppress("DEPRECATION")
+                bottom = insets.systemWindowInsetBottom
+            }
+            col.setPadding(col.paddingLeft, basePadTop + top, col.paddingRight, basePadBottom + bottom)
+            insets
+        }
+        setContentView(scroll)
+        // Only after the screen exists: changing the bars before that crashes on newer Android
+        styleWindow()
+        scroll.requestApplyInsets()
     }
 
     private fun button(label: String, primary: Boolean, onClick: () -> Unit) =
@@ -269,7 +289,7 @@ class SettingsActivity : Activity() {
         val lightBars = !pal.dark
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(if (lightBars) mask else 0, mask)
+            window.decorView.windowInsetsController?.setSystemBarsAppearance(if (lightBars) mask else 0, mask)
         } else {
             window.decorView.systemUiVisibility = if (lightBars)
                 View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
