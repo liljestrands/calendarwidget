@@ -197,17 +197,8 @@ object Agenda {
             }
             if (i > 0) rows += AgendaRow.Header(dayHeader(today, date), ds)
 
-            // Pair short chips two per row
-            var k = 0
-            while (k < chips.size) {
-                val a = chips[k]
-                val b = chips.getOrNull(k + 1)
-                if (false && b != null) { // mammas version: one all-day item per row
-                    rows += AgendaRow.AllDay(listOf(a, b)); k += 2
-                } else {
-                    rows += AgendaRow.AllDay(listOf(a)); k += 1
-                }
-            }
+            // Mammas version: one all-day item per row, so long names fit
+            for (chip in chips) rows += AgendaRow.AllDay(listOf(chip))
 
             val compact = nowList.size >= 2
             for (e in nowList) {
