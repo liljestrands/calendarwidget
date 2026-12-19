@@ -4,6 +4,10 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  actions: write
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,7 +30,35 @@ jobs:
         run: |
           mkdir -p out
           cp app/build/outputs/apk/debug/app-debug.apk "out/AgendaWidget-2.0.${GITHUB_RUN_NUMBER}.apk"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: AgendaWidget-2.0.${{ github.run_number }}
-          path: out/*.apk
+      - name: Publish the APK as a release
+        # Releases do not use the small storage for build files that all repos share
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="out/AgendaWidget-2.0.${GITHUB_RUN_NUMBER}.apk"
+          gh release create "agendawidget-v2.0.${GITHUB_RUN_NUMBER}" "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "AgendaWidget 2.0.${GITHUB_RUN_NUMBER}" --notes "Build ${GITHUB_RUN_NUMBER} from ${GITHUB_REF_NAME}"
+
+      - name: Keep only the two newest builds
+        # For each app: the two newest releases, and the two newest APKs left in the old build storage
+        # (Actions artifacts, one small limit shared by all repos). The code is not touched.
+        if: success()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY"
+          for tag in agendawidget-v agendamamma-v; do
+            gh api --paginate "$api/releases?per_page=100" \
+              --jq ".[] | select(.draft | not) | select(.tag_name | test(\"^$tag[0-9]\")) | \"\(.published_at) \(.tag_name)\"" \
+              | sort -r | tail -n +3 | while read -r _ old; do
+                gh release delete "$old" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag && echo "Removed release $old" || true
+              done
+          done
+          for name in '^(AgendaWidget-|agenda-widget-apk$)' '^AgendaMamma-'; do
+            gh api --paginate "$api/actions/artifacts?per_page=100" \
+              --jq ".artifacts[] | select(.expired | not) | select(.name | test(\"$name\")) | \"\(.created_at) \(.id) \(.name)\"" \
+              | sort -r | tail -n +3 | while read -r _ id old; do
+                gh api -X DELETE "$api/actions/artifacts/$id" && echo "Removed stored build $old" || true
+              done
+          done
