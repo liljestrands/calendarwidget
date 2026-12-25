@@ -8,26 +8,32 @@ import androidx.compose.ui.graphics.Color as GColor
 import androidx.glance.color.ColorProvider as DayNightColorProvider
 
 /** Colors for one look (dark or light). Calendar colors are adjusted so they read well on each background. */
-class Palette(val dark: Boolean) {
+class Palette(val dark: Boolean, private val darkTone: String = GlassEdge.GRAPHITE) {
+    private fun tone(graphite: Long, blue: Long, plum: Long): Int = when (darkTone) {
+        GlassEdge.NIGHT_BLUE -> blue
+        GlassEdge.PLUM -> plum
+        else -> graphite
+    }.toInt()
+
     // Light colors are kept dark enough to read even when the background is see-through over a dark wallpaper.
-    val background = if (dark) 0xFF0F1626.toInt() else 0xFFF4F6FA.toInt()
-    val primary = if (dark) 0xFFEEEEEE.toInt() else 0xFF161C28.toInt()
-    val time = if (dark) 0xFFBBBBBB.toInt() else 0xFF2A303C.toInt()
-    val endTime = if (dark) 0xFF7A7A7A.toInt() else 0xFF4E5564.toInt()
-    val secondary = if (dark) 0xFF9A9A9A.toInt() else 0xFF3F4654.toInt()
-    val location = if (dark) 0xFF8A8A8A.toInt() else 0xFF4E5564.toInt()
-    val icon = if (dark) 0xFF8A8A8A.toInt() else 0xFF5A6170.toInt()
+    val background = if (dark) GlassEdge.cardDark(darkTone) else GlassEdge.CARD_LIGHT
+    val primary = if (dark) tone(0xFFF2F2F3, 0xFFF1F3F8, 0xFFF2F0F7) else 0xFF161C28.toInt()
+    val time = if (dark) tone(0xFFCBCCD0, 0xFFC6CFE2, 0xFFCFC8DE) else 0xFF2A303C.toInt()
+    val endTime = if (dark) tone(0xFF9A9CA3, 0xFF8C9ABA, 0xFF9F95B5) else 0xFF4E5564.toInt()
+    val secondary = if (dark) tone(0xFFAEB0B7, 0xFFA3AFCA, 0xFFB9B0CC) else 0xFF3F4654.toInt()
+    val location = if (dark) tone(0xFF9A9CA3, 0xFF8C9ABA, 0xFF9F95B5) else 0xFF4E5564.toInt()
+    val icon = if (dark) tone(0xFFAEB0B7, 0xFFA3AFCA, 0xFFB9B0CC) else 0xFF5A6170.toInt()
     val divider = if (dark) 0x1FFFFFFF else 0x1F161C28
-    val quiet = if (dark) 0xFF6F7A8C.toInt() else 0xFF5A6170.toInt()
+    val quiet = if (dark) tone(0xFF9698A0, 0xFF8C9ABA, 0xFF9F95B5) else 0xFF5A6170.toInt()
 
     // Settings screen
-    val surface = if (dark) 0xFF182136.toInt() else 0xFFFFFFFF.toInt()
+    val surface = if (dark) tone(0xFF22252C, 0xFF1D2B55, 0xFF30254F) else 0xFFFFFFFF.toInt()
     val accent = if (dark) 0xFF7FD4B6.toInt() else 0xFF1D8A68.toInt()
     val onAccent = if (dark) 0xFF04342C.toInt() else 0xFFFFFFFF.toInt()
 
-    /** Background opacity (0-255) for this look: light mode never goes below 80%, so it stays readable. */
-    fun backgroundAlpha(percent: Int): Int =
-        ((if (dark) percent else maxOf(percent, 80)) * 255 / 100).coerceIn(0, 255)
+    /** Background opacity (0-255) for this look. With [readable], light mode never goes below 80%. */
+    fun backgroundAlpha(percent: Int, readable: Boolean): Int =
+        ((if (!dark && readable) maxOf(percent, LIGHT_MIN) else percent) * 255 / 100).coerceIn(0, 255)
 
     /** Same color, faded (for events continuing from an earlier day). */
     fun dim(c: Int) = Colors.withAlpha(c, if (dark) 0x99 else 0xB3)
@@ -56,8 +62,10 @@ class Palette(val dark: Boolean) {
     fun pillText(c: Int) = if (dark) Colors.mix(c, Color.BLACK, 0.7f) else Color.WHITE
 
     companion object {
-        val DARK = Palette(true)
+        /** The lowest light-mode opacity when "Keep light mode readable" is on. */
+        const val LIGHT_MIN = 80
         val LIGHT = Palette(false)
+        fun dark(tone: String) = Palette(true, tone)
     }
 }
 
@@ -67,12 +75,13 @@ class Palette(val dark: Boolean) {
  */
 class Colorizer(c: Context) {
     private val mode = Prefs.theme(c)
+    private val dark = Palette.dark(Prefs.darkTone(c))
 
     /** A color that follows the theme setting. */
     fun of(pick: (Palette) -> Int): ColorProvider = when (mode) {
-        Theme.DARK -> ColorProvider(GColor(pick(Palette.DARK)))
+        Theme.DARK -> ColorProvider(GColor(pick(dark)))
         Theme.LIGHT -> ColorProvider(GColor(pick(Palette.LIGHT)))
-        else -> DayNightColorProvider(day = GColor(pick(Palette.LIGHT)), night = GColor(pick(Palette.DARK)))
+        else -> DayNightColorProvider(day = GColor(pick(Palette.LIGHT)), night = GColor(pick(dark)))
     }
 }
 

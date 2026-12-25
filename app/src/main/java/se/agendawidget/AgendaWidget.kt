@@ -3,8 +3,11 @@ package se.agendawidget
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.net.Uri
+import android.os.Build
 import android.provider.CalendarContract
+import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -18,6 +21,7 @@ import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
@@ -34,6 +38,7 @@ import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
@@ -73,70 +78,100 @@ class AgendaWidget : GlanceAppWidget() {
         val narrow = size.width < 200.dp
         val col = Colorizer(c)
         val opacity = Prefs.opacity(c)
-        val bg = col.of { Colors.withAlpha(it.background, it.backgroundAlpha(opacity)) }
+        val readable = Prefs.lightReadable(c)
+        val bg = col.of { Colors.withAlpha(it.background, it.backgroundAlpha(opacity, readable)) }
         val hasPermission = Agenda.hasPermission(c)
         val rows = if (hasPermission) Agenda.build(c, big = true).rows else emptyList()
 
-        Column(
+        Box(
             modifier = GlanceModifier
                 .fillMaxSize()
                 .appWidgetBackground()
                 .background(bg)
                 .cornerRadius(22.dp)
-                .padding(start = 14.dp, top = 10.dp, end = 8.dp, bottom = 4.dp)
         ) {
-            // Header: weekday, date line, + and refresh
-            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Column(modifier = GlanceModifier.defaultWeight().clickable(openToday(c))) {
-                    Text(
-                        Agenda.todayTitle(), maxLines = 1,
-                        style = TextStyle(color = col.of { it.primary }, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            GlassEdgePicture(c, size.width.value, size.height.value)
+            Column(
+                modifier = GlanceModifier
+                    .fillMaxSize()
+                    .padding(start = 14.dp, top = 10.dp, end = 8.dp, bottom = 4.dp)
+            ) {
+                // Header: weekday, date line, + and refresh
+                Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Column(modifier = GlanceModifier.defaultWeight().clickable(openToday(c))) {
+                        Text(
+                            Agenda.todayTitle(), maxLines = 1,
+                            style = TextStyle(color = col.of { it.primary }, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        )
+                        Text(
+                            Agenda.todaySubtitle(), maxLines = 1,
+                            style = TextStyle(color = col.of { it.secondary }, fontSize = 12.sp)
+                        )
+                    }
+                    Image(
+                        provider = ImageProvider(R.drawable.ic_add),
+                        contentDescription = "New event",
+                        colorFilter = ColorFilter.tint(col.of { it.icon }),
+                        modifier = GlanceModifier.size(32.dp).padding(7.dp).clickable(newEvent(c))
                     )
-                    Text(
-                        Agenda.todaySubtitle(), maxLines = 1,
-                        style = TextStyle(color = col.of { it.secondary }, fontSize = 12.sp)
+                    Image(
+                        provider = ImageProvider(R.drawable.ic_refresh),
+                        contentDescription = "Refresh",
+                        colorFilter = ColorFilter.tint(col.of { it.icon }),
+                        modifier = GlanceModifier.size(32.dp).padding(7.dp).clickable(actionRunCallback<RefreshAction>())
                     )
                 }
-                Image(
-                    provider = ImageProvider(R.drawable.ic_add),
-                    contentDescription = "New event",
-                    colorFilter = ColorFilter.tint(col.of { it.icon }),
-                    modifier = GlanceModifier.size(32.dp).padding(7.dp).clickable(newEvent(c))
-                )
-                Image(
-                    provider = ImageProvider(R.drawable.ic_refresh),
-                    contentDescription = "Refresh",
-                    colorFilter = ColorFilter.tint(col.of { it.icon }),
-                    modifier = GlanceModifier.size(32.dp).padding(7.dp).clickable(actionRunCallback<RefreshAction>())
-                )
-            }
 
-            if (rows.isEmpty()) {
-                val msg = when {
-                    !hasPermission -> "Tap to allow calendar access"
-                    Prefs.daysAhead(c) == 1 -> "Nothing more today"
-                    else -> "No events in the next ${Prefs.daysAhead(c)} days"
-                }
-                Box(
-                    modifier = GlanceModifier.fillMaxSize().clickable(openSettings(c)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(msg, style = TextStyle(color = col.of { it.secondary }, fontSize = 13.sp))
-                }
-            } else {
-                LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
-                    items(rows) { row ->
-                        when (row) {
-                            is AgendaRow.Header -> DayHeader(c, col, row)
-                            is AgendaRow.AllDay -> AllDayRow(c, col, row)
-                            is AgendaRow.Now -> NowCard(c, col, row, big, narrow)
-                            is AgendaRow.Event -> EventRow(c, col, row, big)
-                            AgendaRow.TodayDivider -> TodayDivider(col)
-                            AgendaRow.NothingToday -> NothingToday(col)
+                if (rows.isEmpty()) {
+                    val msg = when {
+                        !hasPermission -> "Tap to allow calendar access"
+                        Prefs.daysAhead(c) == 1 -> "Nothing more today"
+                        else -> "No events in the next ${Prefs.daysAhead(c)} days"
+                    }
+                    Box(
+                        modifier = GlanceModifier.fillMaxSize().clickable(openSettings(c)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(msg, style = TextStyle(color = col.of { it.secondary }, fontSize = 13.sp))
+                    }
+                } else {
+                    LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
+                        items(rows) { row ->
+                            when (row) {
+                                is AgendaRow.Header -> DayHeader(c, col, row)
+                                is AgendaRow.AllDay -> AllDayRow(c, col, row)
+                                is AgendaRow.Now -> NowCard(c, col, row, big, narrow)
+                                is AgendaRow.Event -> EventRow(c, col, row, big)
+                                AgendaRow.TodayDivider -> TodayDivider(col)
+                                AgendaRow.NothingToday -> NothingToday(col)
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+
+    /** The lit glass edge between the background and the content, drawn for the widget's exact size. */
+    @Composable
+    private fun GlassEdgePicture(c: Context, widthDp: Float, heightDp: Float) {
+        val density = c.resources.displayMetrics.density
+        val tone = Prefs.darkTone(c)
+        fun picture(light: Boolean) = GlassEdge.bitmap(widthDp, heightDp, density, tone, light)
+        val theme = Prefs.theme(c)
+        if (theme == Theme.AUTO && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Both pictures are handed over, so the edge changes with the background when the phone changes mode
+            val views = RemoteViews(c.packageName, R.layout.glass_edge)
+            views.setIcon(R.id.edge, "setImageIcon", Icon.createWithBitmap(picture(true)), Icon.createWithBitmap(picture(false)))
+            AndroidRemoteViews(views, GlanceModifier.fillMaxSize())
+        } else {
+            val light = theme == Theme.LIGHT || (theme == Theme.AUTO && !Theme.systemDark(c))
+            Image(
+                provider = ImageProvider(picture(light)),
+                contentDescription = null,
+                modifier = GlanceModifier.fillMaxSize(),
+                contentScale = ContentScale.FillBounds
+            )
         }
     }
 

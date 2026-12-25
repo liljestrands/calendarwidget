@@ -1,0 +1,47 @@
+{
+  "entries": [
+    {
+      "from": 1, "to": 5, "fromDate": "2026-11-29", "toDate": "2026-12-04",
+      "title": "Agendan",
+      "lines": [
+        {"k": "new", "t": "Widget med de kommande händelserna från kalendrarna i telefonen, som en lista dag för dag", "b": 3},
+        {"k": "new", "t": "Välj vilka kalendrar som visas och hur många dagar framåt", "b": 3}
+      ]
+    },
+    {
+      "from": 6, "to": 12, "fromDate": "2026-12-04", "toDate": "2026-12-04",
+      "title": "Tema och tydligare dagar",
+      "lines": [
+        {"k": "new", "t": "Tema: automatiskt, mörkt eller ljust", "b": 8},
+        {"k": "improve", "t": "Veckodagen står på en egen rad överst", "b": 6},
+        {"k": "improve", "t": "”Next week” börjar på måndagen", "b": 7},
+        {"k": "improve", "t": "Lättare att läsa i ljust tema", "b": 10},
+        {"k": "improve", "t": "Storleken är 2×3 från början", "b": 11},
+        {"k": "improve", "t": "Bakgrunden följer telefonens mörka läge direkt i automatiskt tema", "b": 12}
+      ]
+    },
+    {
+      "from": 13, "to": 16, "fromDate": "2026-12-04", "toDate": "2026-12-06",
+      "title": "Ombyggd widget",
+      "lines": [
+        {"k": "improve", "t": "Widgeten är ombyggd från grunden och uppdateras säkrare", "b": 13},
+        {"k": "new", "t": "En linje skiljer dagens händelser från de kommande, och ”Nothing more today” visas när dagen är slut", "b": 15},
+        {"k": "improve", "t": "Inställningarna har fått samma utseende som widgeten", "b": 15},
+        {"k": "fix", "t": "Inställningarna kraschar inte längre, och innehållet hamnar inte bakom klockan", "b": 16}
+      ]
+    },
+    {
+      "from": null, "to": null, "fromDate": null, "toDate": null,
+      "title": "Glas, bakgrunder och inställningar",
+      "lines": [
+        {"k": "new", "t": "Widgeten ser ut som upplyst glas, med en ljus kant runt kortet, som temperaturwidgeten", "b": null},
+        {"k": "new", "t": "Välj mörk bakgrund: Graphite (svartgrå), Night blue eller Plum. Graphite är vald från början", "b": null},
+        {"k": "new", "t": "Vad är nytt? visas efter en uppdatering, med tummar och kommentarer, och hela historiken finns i inställningarna", "b": null},
+        {"k": "new", "t": "Tyck till: skriv vad du tycker i inställningarna och kopiera alltihop. Rensar du listan kan du ångra dig", "b": null},
+        {"k": "improve", "t": "Inställningarna sparas först när du trycker på Save, och du får en fråga om du är på väg att lämna något osparat", "b": null},
+        {"k": "improve", "t": "Ljust tema: gränsen på 80 % är nu valfri och avstängd från början. Slå på den under ”Keep light mode readable”", "b": null},
+        {"k": "improve", "t": "De grå texterna är ljusare i mörkt tema, så att de är lättare att läsa", "b": null}
+      ]
+    }
+  ]
+}

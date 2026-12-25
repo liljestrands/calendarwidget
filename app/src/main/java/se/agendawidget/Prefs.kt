@@ -11,6 +11,8 @@ object Prefs {
     private const val KEY_END_TIMES = "show_end_times"
     private const val KEY_OPACITY = "bg_opacity"
     private const val KEY_THEME = "theme"
+    private const val KEY_TONE = "dark_tone"
+    private const val KEY_READABLE = "light_readable"
     private const val KEY_TITLE_DATE = "title_date"
 
     private fun sp(c: Context): SharedPreferences =
@@ -35,6 +37,14 @@ object Prefs {
     /** Background opacity in percent, 30–100. */
     fun opacity(c: Context): Int = sp(c).getInt(KEY_OPACITY, 92)
     fun setOpacity(c: Context, v: Int) = sp(c).edit().putInt(KEY_OPACITY, v).apply()
+
+    /** The dark background's tone: "graphite" (default), "blue" or "plum". */
+    fun darkTone(c: Context): String = sp(c).getString(KEY_TONE, GlassEdge.GRAPHITE) ?: GlassEdge.GRAPHITE
+    fun setDarkTone(c: Context, v: String) = sp(c).edit().putString(KEY_TONE, v).apply()
+
+    /** Whether the light background is kept at least 80% solid. Off unless chosen. */
+    fun lightReadable(c: Context): Boolean = sp(c).getBoolean(KEY_READABLE, false)
+    fun setLightReadable(c: Context, v: Boolean) = sp(c).edit().putBoolean(KEY_READABLE, v).apply()
 
     /** The date the widget header was last drawn for. */
     fun titleDate(c: Context): String? = sp(c).getString(KEY_TITLE_DATE, null)
