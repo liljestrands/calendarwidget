@@ -31,16 +31,16 @@
       ]
     },
     {
-      "from": null, "to": null, "fromDate": null, "toDate": null,
+      "from": 20, "to": 20, "fromDate": "2026-12-25", "toDate": "2026-12-25",
       "title": "Glas, bakgrunder och inställningar",
       "lines": [
-        {"k": "new", "t": "Widgeten ser ut som upplyst glas, med en ljus kant runt kortet, som temperaturwidgeten", "b": null},
-        {"k": "new", "t": "Välj mörk bakgrund: Graphite (svartgrå), Night blue eller Plum. Graphite är vald från början", "b": null},
-        {"k": "new", "t": "Vad är nytt? visas efter en uppdatering, med tummar och kommentarer, och hela historiken finns i inställningarna", "b": null},
-        {"k": "new", "t": "Tyck till: skriv vad du tycker i inställningarna och kopiera alltihop. Rensar du listan kan du ångra dig", "b": null},
-        {"k": "improve", "t": "Inställningarna sparas först när du trycker på Save, och du får en fråga om du är på väg att lämna något osparat", "b": null},
-        {"k": "improve", "t": "Ljust tema: gränsen på 80 % är nu valfri och avstängd från början. Slå på den under ”Keep light mode readable”", "b": null},
-        {"k": "improve", "t": "De grå texterna är ljusare i mörkt tema, så att de är lättare att läsa", "b": null}
+        {"k": "new", "t": "Widgeten ser ut som upplyst glas, med en ljus kant runt kortet, som temperaturwidgeten", "b": 20},
+        {"k": "new", "t": "Välj mörk bakgrund: Graphite (svartgrå), Night blue eller Plum. Graphite är vald från början", "b": 20},
+        {"k": "new", "t": "Vad är nytt? visas efter en uppdatering, med tummar och kommentarer, och hela historiken finns i inställningarna", "b": 20},
+        {"k": "new", "t": "Tyck till: skriv vad du tycker i inställningarna och kopiera alltihop. Rensar du listan kan du ångra dig", "b": 20},
+        {"k": "improve", "t": "Inställningarna sparas först när du trycker på Save, och du får en fråga om du är på väg att lämna något osparat", "b": 20},
+        {"k": "improve", "t": "Ljust tema: gränsen på 80 % är nu valfri och avstängd från början. Slå på den under ”Keep light mode readable”", "b": 20},
+        {"k": "improve", "t": "De grå texterna är ljusare i mörkt tema, så att de är lättare att läsa", "b": 20}
       ]
     }
   ]
